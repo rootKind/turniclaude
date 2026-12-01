@@ -1,7 +1,9 @@
 # 🧠 Memoria di progetto — Turni Sala C.C.C. (PWA)
 
-> Memoria persistente del progetto per l'AI assistant (convenzione Freebuff: `knowledge.md`
-> nella root, iniettato nel contesto a ogni sessione).
+> **ARCHIVIO del dominio, non istruzioni di sessione.** Dal 01/12/2026 l'agente legge
+> `AGENTS.md`: le regole correnti e i comandi stanno lì. Questo file resta il dettaglio
+> lungo (sala e parser, pattern e cicli, ferie e catene, allineamento dev↔prod): apri la
+> sezione che serve, non leggerlo per intero.
 >
 > **Igiene — la regola che vale per questo file:** qui stanno **solo regole durevoli** e
 > **azioni pendenti**. La cronaca dei fix vive in `git log`; gli elenchi di file esistono
@@ -34,7 +36,7 @@ realtime + storage), `web-push`, `framer-motion`, `sonner`, `react-day-picker`,
 | Lint | `pnpm lint` |
 | Typecheck | `npx tsc --noEmit` |
 | Test E2E | `npx playwright test` (dev server attivo su :3000, o `E2E_BASE_URL`) |
-| Install | `pnpm install` (pnpm non è su PATH → `npx --yes pnpm@10 install`) |
+| Install | `pnpm install` (pnpm 10 è nel PATH; altrimenti `npx --yes pnpm@10 install`) |
 | Sync lockfile | `npx --yes pnpm@10 install --lockfile-only` |
 
 **Deploy:** Vercel, auto-deploy da `master`, regione `fra1`. Non toccare `vercel.json`
@@ -49,7 +51,7 @@ hooks/          use-* (react-query): use-shifts, use-users, use-vacation-request
 lib/            queries/* (accesso dati), supabase/*, push/*, cache, utils, pdf-parser, sala-month, shift-tokens
 stores/         zustand: user-store (profilo persist), theme-inspector-store
 types/          database.ts — tipi schema + ADMIN_ID + isAdmin/isManager
-supabase/       migrations/ 001–036 (schema completo), functions/cleanup-shifts (ALTERNATIVA al cron SQL di migration 002)
+supabase/       migrations/ 001–041 (schema completo), functions/cleanup-shifts (ALTERNATIVA al cron SQL di migration 002)
 public/         sw.js (solo push + click, cache statica minima) — registrato a runtime da sw-registrar.tsx / use-push.ts
 tests/          suite Playwright (playwright.config.ts; progetti: auth, chromium, ios, minimi, perf)
 scripts/        SOLO strumenti riusabili (vedi scripts/README.md); i one-off non vanno committati
@@ -217,7 +219,7 @@ e i contratti ancora in uso (`check-notif-templates.mjs`, `verify-seed.mjs`).
 - **Animazioni d'ingresso uniformi:** `opacity 0→1`, `y: 6→0`, durata 0.15s easeOut, stagger
   `index*0.04` (cap 0.3). Le animazioni FUNZIONALI (drag, expand, page-transition, filtri) sono
   volutamente diverse.
-- **Migrations 001–036 completano lo schema.** NON riscrivere le policy RLS, NON aggiungere
+- **Migrations 001–041 completano lo schema** (039/040: RLS su feedback/push_subscriptions/otp_codes e rimozione dei webhook push morti; 041: `app_settings.forms_links`). NON riscrivere le policy RLS, NON aggiungere
   colonne/tabelle duplicate. Su produzione le migration si applicano con
   `scripts/apply-release-migrations.mjs` via Management API (la history prod è a timestamp:
   `supabase db push` NON si usa lì) + registrare la versione in `schema_migrations`.
@@ -532,8 +534,8 @@ e i contratti ancora in uso (`check-notif-templates.mjs`, `verify-seed.mjs`).
   `scripts/allinea-squadre-prod.mjs`). I 67
   cicli sono in vigore dal **2026-10-01** (`shift_member_patterns`), con i due spostamenti
   decisi dall'utente: DONZELLI da Maternità alla squadra arancione, LONI A. da Rilievo D alla
-  squadra rosa, ROTONDO sulla rosa alla fase 0 (riga 1). Fonti: `teorici.xlsx` →
-  `scripts/dati-template-ottobre.json`; verifica 2637/2666 celle sul PDF di ottobre su main
+  squadra rosa, ROTONDO sulla rosa alla fase 0 (riga 1). Fonti: il foglio locale (rimosso il 02/12/2026) →
+  `scripts/dati-template-ottobre.json`, che resta committato; verifica 2637/2666 celle sul PDF di ottobre su main
   (le 29 mancanti sono ROTONDO, che nel PDF di ottobre è ancora tutto «G»).
   Per rimettere lo stato precedente: `node scripts/ricava-pattern-ottobre.mjs
   --annulla=2026-10-01`.
