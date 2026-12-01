@@ -7,7 +7,7 @@ qui: i loro output (JSON/TXT) erano artefatti di studio e sono stati ripuliti (s
 **Env:** gli script che toccano il DB leggono `.env.local` (cercandolo verso l'alto, i
 worktree non ne hanno una copia). Serve `NEXT_PUBLIC_SUPABASE_URL` (+ chiavi) e, per la
 Management API, `SUPABASE_ACCESS_TOKEN`. Il ref dev è `uokfixddsuqcjddbfkln`, produzione
-`zrbbzfingrdpdflkndgl` (vedi knowledge.md).
+`zrbbzfingrdpdflkndgl` (vedi AGENTS.md).
 
 ## Database: migration e rotazione
 

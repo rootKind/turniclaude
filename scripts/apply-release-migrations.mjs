@@ -2,7 +2,7 @@
 //
 // PERCHÉ ESISTE. Il database di produzione ha la history delle migration a
 // TIMESTAMP (non riconosce i file numerati 001-017: vedi la nota della release
-// 26/08/2026 in knowledge.md), quindi `supabase db push` NON va usato lì. La via
+// 26/08/2026 in AGENTS.md), quindi `supabase db push` NON va usato lì. La via
 // è la Management API, e questo script la usa un file per volta — in ordine, con
 // il controllo di quello che c'è già.
 //

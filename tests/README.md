@@ -85,7 +85,7 @@ che compilano e navigano insieme sporcherebbero la misura.
   altrimenti le richieste NON passano dai `route` del contesto e il popup del changelog che
   `browser-setup.ts` spegne si riapre, rendendo inerte la pagina e bloccando i click dei test. Le
   stesse spec girano su entrambi i motori: un comportamento che regge solo su uno è un difetto che non
-  abbiamo (dettagli e storia in `knowledge.md`, «Il motore di iOS entra nella suite»).
+  abbiamo (dettagli in AGENTS.md, «Test E2E»).
 
 ## Cosa copre
 
