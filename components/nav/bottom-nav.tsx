@@ -8,11 +8,11 @@ import {
   Bell,
   CalendarDays,
   CheckCheck,
+  ClipboardList,
   GitCompareArrows,
   History,
   LayoutGrid,
   Palette,
-  Palmtree,
   Pencil,
   Plus,
   Settings,
@@ -125,7 +125,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
       return <>
         {!isManager || isAdmin ? <Action onClick={() => { router.push('/dashboard?new=1'); setMenuOpen(false) }} icon={Plus} label="Nuovo turno" /> : null}
         {isManager && !isAdmin && <Action onClick={() => { router.push(MANAGER_CYCLE[(MANAGER_CYCLE.indexOf(pathname) + 1) % MANAGER_CYCLE.length]); setMenuOpen(false) }} icon={ArrowLeftRight} label="Pagina successiva" />}
-        <Action onClick={() => runPageAction('dashboard-open-congedo')} icon={Palmtree} label="Chiedi congedo" primary />
+        <Action onClick={() => runPageAction('dashboard-open-forms')} icon={ClipboardList} label="Forms" primary />
       </>
     }
     if (isTuoTurno) {
