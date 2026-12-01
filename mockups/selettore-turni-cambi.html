@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selettore turno/ferie e quotidiani/ferie (01/12/2026)</title>
+<style>
+  /* ══ Token da app/globals.css ═══════════════════════════════════════════════
+     Com'è ora (page-switcher.tsx): contenitore «app-liquid-surface» + bordo,
+     due voci h-10 rounded-full px-3; l'attiva è `bg-background` (== --background,
+     la pagina!) con shadow-sm, sopra una superficie di vetro quasi dello stesso
+     colore → 1,01:1 chiaro · 1,03:1 scuro. Il selezionato NON si vede.        */
+  .chiaro {
+    --page: #ffffff;
+    --glass: rgba(248, 251, 253, .32);
+    --glass-border: rgba(31, 41, 55, .09);
+    --glass-shadow: 0 8px 24px rgba(15, 23, 42, .10);
+    --ink: #171717;
+    --muted-strong: #535659;   /* foreground al 70%: 7,31:1 sul vetro */
+    --track: #dcedf4;          /* --muted */
+    --track-border: #c5dae2;   /* --border */
+    --card: #f8fbfd;           /* --card */
+    --edge: #6b7d8d;           /* bordo dei tasti: 4,20:1 sul vetro */
+    --inverse: #171717; --inverse-text: #ffffff;
+    --content: linear-gradient(115deg, #eef3f8 0%, #f7fafc 38%, #e8eff6 72%, #f5f9fc 100%);
+  }
+  .scuro {
+    --page: #0a0a0a;
+    --glass: rgba(24, 24, 27, .36);
+    --glass-border: rgba(255, 255, 255, .10);
+    --glass-shadow: 0 9px 28px rgba(0, 0, 0, .24);
+    --ink: #fafafa;
+    --muted-strong: #c4c4c4;   /* 10,98:1 sul vetro */
+    --track: #262626;
+    --track-border: #3a3a3a;
+    --card: #1a1a1a;
+    --edge: #9a9a9a;           /* 6,81:1 sul vetro */
+    --inverse: #f5f5f5; --inverse-text: #0f0f0f;
+    --content: linear-gradient(115deg, #101014 0%, #17171b 40%, #0d0d10 74%, #141418 100%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 40px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f1f1; color: #171717; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header.page h1 { font-size: 19px; margin: 0 0 4px; }
+  header.page p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: #4b5259; max-width: 76ch; }
+  header.page code { background: #e6e6e6; padding: 0 4px; border-radius: 4px; font-size: 12px; }
+  .warn { display: inline-block; font-size: 12px; background: #fff4e5; border: 1px solid #f0c48a; color: #7a4a08; border-radius: 8px; padding: 6px 9px; margin-top: 6px; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+  .col { border-radius: 16px; padding: 14px; }
+  .col.chiaro { background: #ffffff; border: 1px solid #dcdcdc; }
+  .col.scuro { background: #111111; border: 1px solid #262626; }
+  .col > h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 12px; }
+  .col.chiaro > h2 { color: #6b7280; }
+  .col.scuro > h2 { color: #9ca3af; }
+
+  .variant + .variant { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #cfd6dd; }
+  .scuro .variant + .variant { border-top-color: #2e2e2e; }
+  .vhead { display: flex; align-items: center; gap: 8px; }
+  .vhead h3 { font-size: 14px; margin: 0; }
+  .badge { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 6px; font-size: 11px; font-weight: 700; background: #e5e7eb; color: #111; flex: none; }
+  .badge.rec { background: #111; color: #fff; }
+  .scuro .badge { background: #2e2e2e; color: #f5f5f5; }
+  .scuro .badge.rec { background: #f5f5f5; color: #111; }
+  .vdesc { font-size: 12px; line-height: 1.45; margin: 6px 0 8px; color: #4b5259; }
+  .scuro .vdesc { color: #b4b4b4; }
+  .vnum { font-size: 11px; margin: 8px 0 0; color: #6b7280; font-variant-numeric: tabular-nums; }
+  .scuro .vnum { color: #8f8f8f; }
+  .vnum b { color: #111; }
+  .scuro .vnum b { color: #f5f5f5; }
+
+  /* ── Palco: il contenuto che scorre sotto la barra di vetro ── */
+  .shot + .shot { margin-top: 6px; }
+  .shotlab { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 3px; color: #8a939c; }
+  .scuro .shotlab { color: #7c7c7c; }
+  .stage {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    height: 64px; border-radius: 12px; background: var(--content);
+    border: 1px solid rgba(120, 140, 160, .18);
+  }
+  .scuro .stage { border-color: #242424; }
+
+  /* ── Il selettore: h-10 (40px), testo 12px ── */
+  .sw { display: inline-flex; align-items: center; height: 40px; max-width: 100%; }
+  .sw a {
+    display: flex; align-items: center; justify-content: center; height: 40px;
+    padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    color: var(--muted-strong); text-decoration: none; white-space: nowrap;
+  }
+
+  /* 0 — ORA */
+  .sw--ora {
+    border-radius: 999px; border: 1px solid var(--glass-border);
+    background: var(--glass); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  }
+  .sw--ora a.on { background: var(--page); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); }
+
+  /* A — pillola di vetro invariata, dentro testo + barretta */
+  .sw--a {
+    border-radius: 999px; border: 1px solid var(--glass-border);
+    background: var(--glass); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+    gap: 6px; padding: 0 6px;
+  }
+  .sw--a a { padding: 0 8px; }
+  .sw--a a.on { color: var(--ink); font-weight: 700; }
+  .sw--a a .label { position: relative; display: inline-block; }
+  .sw--a a .label::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px;
+    border-radius: 2px; background: transparent;
+  }
+  .sw--a a.on .label::after { background: currentColor; }
+
+  /* B — traccia incassata + thumb con bordo inchiostro */
+  .sw--b {
+    background: var(--track); border: 1px solid var(--track-border);
+    border-radius: 999px; padding: 2px; gap: 2px;
+  }
+  .sw--b a { height: 34px; padding: 0 12px; }
+  .sw--b a.on {
+    background: var(--card); color: var(--ink); font-weight: 700;
+    border: 1px solid var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  }
+
+  /* C — due capsule, l'attiva invertita */
+  .sw--c { gap: 6px; }
+  .sw--c a { border-radius: 999px; border: 1.5px solid var(--edge); }
+  .sw--c a.on { background: var(--inverse); color: var(--inverse-text); border-color: var(--inverse); font-weight: 700; }
+
+  footer.note { margin-top: 22px; font-size: 12px; line-height: 1.55; color: #5b626a; }
+  footer.note h2 { font-size: 13px; margin: 0 0 6px; }
+  footer.note ul { margin: 0; padding-left: 18px; }
+  footer.note li + li { margin-top: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <h1>Selettore «Turno / Ferie» e «Quotidiani / Ferie»</h1>
+    <p>
+      È il <code>PageSwitcher</code> della barra in alto: due voci dentro una pillola di vetro.
+      Oggi l'attiva è <code>bg-background</code>, cioè <b>il colore della pagina</b>, disegnata sopra una
+      superficie di vetro quasi identica: <b>1,01:1</b> nel chiaro e <b>1,03:1</b> nello scuro. Di lei resta
+      solo l'ombra, e le due voci si distinguono appena dal grigio del testo.
+    </p>
+    <p class="warn">
+      Nei due gruppi cambiano anche le etichette: sotto 640px «Turno / Ferie» e «Quotidiani / Ferie», sopra
+      «Cambi turno / Cambi ferie» e «Turni quotidiani / Turni ferie». Qui sono le corte, quelle che si vedono sul telefono.
+    </p>
+  </header>
+
+  <div class="cols">
+    <section class="col chiaro"><h2>Tema chiaro</h2><div class="stack" data-theme="chiaro"></div></section>
+    <section class="col scuro"><h2>Tema scuro</h2><div class="stack" data-theme="scuro"></div></section>
+  </div>
+
+  <footer class="note">
+    <h2>Le tre proposte</h2>
+    <ul>
+      <li><b>A — vetro invariato, stato nel testo</b> <i>(consigliata: è la stessa lingua dei tasti N/M/P appena
+        fatti)</i>. La pillola di vetro resta com'è — è quella che lega il selettore agli altri comandi della barra —
+        e dentro le due voci non hanno fondo: l'attiva è inchiostro pieno (17,74:1 · 18,36:1) con una barretta di 2px
+        sotto la parola, l'altra è al 70% (7,31:1 · 10,98:1). Nessuna scatola in più, nessun colore nuovo.</li>
+      <li><b>B — traccia + thumb con bordo</b>. Il selettore diventa un segmented vero: traccia in <code>--muted</code>
+        e la voce attiva come cursore chiaro, alto 34px dentro i 40, con bordo d'inchiostro di 1px
+        (14,17:1 · 13,88:1). Funziona, ma il bordo nero è più marcato del resto della barra, che è tutta vetro sottile.</li>
+      <li><b>C — due capsule</b>. Due oggetti separati con bordo da 4,20:1 / 6,81:1; l'attiva si inverte
+        (nero/bianco). È la più esplicita sul «sono due cose», la più pesante delle tre: nella barra in alto
+        convive con due cerchi di vetro e con i tasti N/M/P, e rischia di fare troppo rumore.</li>
+    </ul>
+    <p style="margin-top:10px">
+      Misure invariate: la pillola resta alta 40px e le voci 12px/500; A non cambia nemmeno la larghezza
+      (le due etichette sono le stesse, con 8px di padding invece di 12). Con le etichette lunghe
+      («Turni quotidiani / Turni ferie») il selettore occupa più spazio: oggi le voci sono <code>whitespace-nowrap</code>
+      dentro un contenitore <code>max-w-full</code>, quindi a schermi stretti conviene tenere le corte sotto i 640px
+      come adesso.
+    </p>
+  </footer>
+</div>
+
+<script>
+  const GRUPPI = [
+    { nome: 'cambi', voci: ['Turno', 'Ferie'] },
+    { nome: 'turni', voci: ['Quotidiani', 'Ferie'] },
+  ];
+  const VARIANTI = [
+    { id: 'ora', badge: '0', nome: "Com'è ora" },
+    { id: 'a', badge: 'A', rec: true, nome: 'Vetro invariato, stato nel testo (barretta)' },
+    { id: 'b', badge: 'B', nome: 'Traccia + thumb con bordo inchiostro' },
+    { id: 'c', badge: 'C', nome: 'Due capsule, l’attiva invertita' },
+  ];
+
+  const switcher = (v, voci, attiva) => `
+    <div class="sw sw--${v.id}" role="group" aria-label="Tipo">
+      ${voci.map((voce, i) => `
+        <a href="#" aria-current="${i === attiva ? 'page' : 'false'}" class="${i === attiva ? 'on' : ''}">
+          <span class="label">${voce}</span>
+        </a>`).join('')}
+    </div>`
+
+  const shot = (v, tema, gruppo, attiva) => `
+    <div class="shot">
+      <span class="shotlab">${tema} · ${gruppo.nome} · «${gruppo.voci[attiva]}» selezionato</span>
+      <div class="stage">${switcher(v, gruppo.voci, attiva)}</div>
+    </div>`
+
+  for (const stack of document.querySelectorAll('.stack')) {
+    const tema = stack.dataset.theme
+    stack.innerHTML = VARIANTI.map(v => `
+      <div class="variant">
+        <div class="vhead">
+          <span class="badge${v.rec ? ' rec' : ''}">${v.badge}</span>
+          <h3>${v.nome}</h3>
+        </div>
+        ${GRUPPI.flatMap(g => [0, 1].map(i => shot(v, tema, g, i))).join('')}
+      </div>`).join('')
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selettore turno/ferie — tre varianti vetro (01/12/2026)</title>
+<style>
+  /* ══ Struttura invariata: pillola h-10, due voci h-10 px-3, 12px ═══════════
+     Cambia solo la RESA: velature, orli luminosi, riflesso, blur. Le superfici
+     sono le stesse di app-liquid-surface (globals.css), espanse con gli strati
+     che fanno leggere il vetro.                                            */
+  .chiaro {
+    --page: #ffffff;
+    --ink: #171717;
+    --muted: #5f5f5f;
+    /* contenitore */
+    --glass: rgba(248, 251, 253, .32);
+    --glass-border: rgba(31, 41, 55, .09);
+    --glass-shadow: 0 8px 24px rgba(15, 23, 42, .10);
+    --rim-top: rgba(255, 255, 255, .70);
+    --rim-bottom: rgba(15, 23, 42, .06);
+    /* V1 lente */
+    --lens-1: rgba(226, 238, 248, .75);
+    --lens-1-border: rgba(31, 41, 55, .16);   /* orlo scuro: sul chiaro è LUI a disegnare la lente */
+    /* V2 orlo luminoso */
+    --glass-2: rgba(248, 251, 253, .18);
+    --rim-2: rgba(255, 255, 255, .55);
+    --lens-2: rgba(255, 255, 255, .88);
+    --lens-2-border: rgba(31, 41, 55, .12);
+    /* V3 doppio vetro */
+    --sheen-3: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.06) 45%, rgba(255,255,255,.30));
+    --lens-3: linear-gradient(135deg, rgba(255,255,255,.88), rgba(255,255,255,.46));
+    --lens-3-border: rgba(31, 41, 55, .12);
+    --content: linear-gradient(115deg, #e9f0f7 0%, #f7fafc 40%, #e4ecf4 72%, #f3f8fc 100%);
+    --line: rgba(120, 140, 160, .28);
+  }
+  .scuro {
+    --page: #0a0a0a;
+    --ink: #fafafa;
+    --muted: #a1a1a1;
+    --glass: rgba(24, 24, 27, .36);
+    --glass-border: rgba(255, 255, 255, .10);
+    --glass-shadow: 0 9px 28px rgba(0, 0, 0, .24);
+    --rim-top: rgba(255, 255, 255, .10);
+    --rim-bottom: rgba(0, 0, 0, .40);
+    --lens-1: rgba(255, 255, 255, .14);
+    --lens-1-border: rgba(255, 255, 255, .22);
+    --glass-2: rgba(24, 24, 27, .22);
+    --rim-2: rgba(255, 255, 255, .14);
+    --lens-2: rgba(255, 255, 255, .16);
+    --lens-2-border: rgba(255, 255, 255, .26);
+    --sheen-3: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 45%, rgba(255,255,255,.10));
+    --lens-3: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,.08));
+    --lens-3-border: rgba(255, 255, 255, .16);
+    --content: linear-gradient(115deg, #101014 0%, #1a1a1f 40%, #0c0c10 72%, #15151a 100%);
+    --line: rgba(255, 255, 255, .10);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 40px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f1f1; color: #171717; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header.page h1 { font-size: 19px; margin: 0 0 4px; }
+  header.page p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: #4b5259; max-width: 78ch; }
+  header.page code { background: #e6e6e6; padding: 0 4px; border-radius: 4px; font-size: 12px; }
+  .warn { display: inline-block; font-size: 12px; background: #eef6ff; border: 1px solid #b9d4ee; color: #1d4a72; border-radius: 8px; padding: 6px 9px; margin-top: 6px; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+  .col { border-radius: 16px; padding: 14px; }
+  .col.chiaro { background: #ffffff; border: 1px solid #dcdcdc; }
+  .col.scuro { background: #111111; border: 1px solid #262626; }
+  .col > h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 12px; }
+  .col.chiaro > h2 { color: #6b7280; }
+  .col.scuro > h2 { color: #9ca3af; }
+
+  .variant + .variant { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #cfd6dd; }
+  .scuro .variant + .variant { border-top-color: #2e2e2e; }
+  .vhead { display: flex; align-items: center; gap: 8px; }
+  .vhead h3 { font-size: 14px; margin: 0; }
+  .badge { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 6px; font-size: 11px; font-weight: 700; background: #e5e7eb; color: #111; flex: none; }
+  .badge.rec { background: #111; color: #fff; }
+  .scuro .badge { background: #2e2e2e; color: #f5f5f5; }
+  .scuro .badge.rec { background: #f5f5f5; color: #111; }
+  .vdesc { font-size: 12px; line-height: 1.45; margin: 6px 0 8px; color: #4b5259; }
+  .scuro .vdesc { color: #b4b4b4; }
+  .vnum { font-size: 11px; margin: 8px 0 0; color: #6b7280; font-variant-numeric: tabular-nums; }
+  .scuro .vnum { color: #8f8f8f; }
+  .vnum b { color: #111; }
+  .scuro .vnum b { color: #f5f5f5; }
+
+  /* ── Palco: contenuto finto dietro la barra, così il blur si vede ── */
+  .shot + .shot { margin-top: 6px; }
+  .shotlab { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 3px; color: #8a939c; }
+  .scuro .shotlab { color: #7c7c7c; }
+  .stage {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    height: 68px; border-radius: 12px; background: var(--content);
+    border: 1px solid var(--line); overflow: hidden;
+  }
+  .fake { position: absolute; inset: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .fake i { display: block; height: 8px; border-radius: 4px; background: var(--line); }
+  .fake i:nth-child(1) { width: 62%; }
+  .fake i:nth-child(2) { width: 84%; }
+  .fake i:nth-child(3) { width: 46%; }
+
+  /* ── Il selettore: struttura identica, solo la resa cambia ── */
+  .sw {
+    position: relative; display: inline-flex; align-items: center; height: 40px; max-width: 100%;
+    border-radius: 999px;
+  }
+  .sw a {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    height: 40px; padding: 0 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap;
+    color: var(--muted);
+  }
+  .sw a.on { color: var(--ink); font-weight: 700; }
+
+  /* 0 — ORA (riferimento: nessun orlo, nessun riflesso) */
+  .sw--ora { background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+  .sw--ora a.on { background: var(--page); box-shadow: 0 1px 2px rgba(0,0,0,.10); }
+
+  /* V1 — lente: il contenitore resta quello di oggi con orlo e riflesso;
+     l'attiva è una lente fredda con bordo chiaro. */
+  .sw--v1 {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--rim-top), inset 0 -1px 0 var(--rim-bottom);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  }
+  .sw--v1 a.on {
+    background: var(--lens-1); border: 1px solid var(--lens-1-border);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .10), inset 0 1px 0 rgba(255, 255, 255, .75);
+  }
+
+  /* V2 — orlo luminoso: contenitore quasi trasparente, orlo chiaro marcato,
+     lente bianca con riflesso in alto. */
+  .sw--v2 {
+    background: var(--glass-2); border: 1px solid var(--rim-2);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .12), inset 0 1px 0 rgba(255, 255, 255, .80);
+    -webkit-backdrop-filter: blur(24px) saturate(200%); backdrop-filter: blur(24px) saturate(200%);
+  }
+  .sw--v2 a.on {
+    background: var(--lens-2); border: 1px solid var(--lens-2-border);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .12), inset 0 1px 0 #fff;
+  }
+  .scuro .sw--v2 { box-shadow: 0 10px 30px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .12); }
+  .scuro .sw--v2 a.on { box-shadow: 0 2px 8px rgba(0, 0, 0, .40), inset 0 1px 0 rgba(255, 255, 255, .22); }
+
+  /* V3 — doppio vetro: riflesso diagonale sul contenitore, lente con riflesso
+     inverso e un filo scuro che ne disegna il contorno anche sul bianco. */
+  .sw--v3 {
+    background: var(--sheen-3); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--rim-top);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  }
+  .sw--v3 a.on {
+    background: var(--lens-3); border: 1px solid var(--lens-3-border);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .12), inset 0 1px 0 rgba(255, 255, 255, .95);
+  }
+  .scuro .sw--v3 a.on { box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .20); }
+
+  footer.note { margin-top: 22px; font-size: 12px; line-height: 1.55; color: #5b626a; }
+  footer.note h2 { font-size: 13px; margin: 0 0 6px; }
+  footer.note ul { margin: 0; padding-left: 18px; }
+  footer.note li + li { margin-top: 5px; }
+  footer.note code { background: #ececec; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <h1>Selettore «Turno / Ferie» e «Quotidiani / Ferie» — tre vetri</h1>
+    <p>
+      Struttura invariata (pillola alta 40px, due voci da 12px, l'attiva piena): cambia la <b>resa del vetro</b> —
+      velatura, orlo luminoso, riflesso, blur. Il palco dietro mostra un contenuto finto, così si vede cosa fa la
+      sfocatura.
+    </p>
+    <p class="warn">
+      Il vetro ha un limite fisico, e i conti lo dicono senza sconti: sul chiaro il riempimento della lente resta a
+      <b>1,03–1,07:1</b> in tutte e tre le varianti (oggi è 1,07) — una lente di vetro sopra una pagina bianca non può
+      scurirsi, o smette di essere vetro. Lì la selezione la devono portare l'<b>orlo da 1px</b> (≈1,4:1, ed è per
+      questo che le lenti qui sotto hanno l'orlo scuro e il riflesso bianco in alto) e il <b>testo</b>: inchiostro a
+      17,5:1 contro 5,97:1 della voce spenta. Nello scuro, invece, la lente traslucida sale davvero a
+      <b>1,47–1,60:1</b> e il testo attivo sta a 9,6–11,9:1 contro 5,7–7,2 dello spento.
+    </p>
+  </header>
+
+  <div class="cols">
+    <section class="col chiaro"><h2>Tema chiaro</h2><div class="stack" data-theme="chiaro"></div></section>
+    <section class="col scuro"><h2>Tema scuro</h2><div class="stack" data-theme="scuro"></div></section>
+  </div>
+
+  <footer class="note">
+    <h2>Le tre rese</h2>
+    <ul>
+      <li><b>0 — com'è ora</b>. Vetro piatto: nessun orlo, nessun riflesso, l'attiva è <code>bg-background</code>.
+        Sembra un rettangolo bianco (o nero) appoggiato sopra, non una lente.</li>
+      <li><b>V1 — lente</b> <i>(consigliata: è la meno invasiva)</i>. Il contenitore resta quello di oggi e guadagna
+        solo due cose: un <b>riflesso in alto</b> (<code>inset 0 1px 0</code> al 70% bianco) e un <b>ombra interna
+        in basso</b>, che è ciò che fa leggere lo spessore del vetro. La voce attiva diventa una lente
+        <b>lievemente fredda</b> (#e2eef8 al 75%) con orlo scuro e riflesso bianco. Sul chiaro il riempimento resta
+        1,07:1 come oggi: a far leggere la lente sono l'orlo (≈1,4:1) e il testo; nello scuro il riempimento sale a
+        1,49:1.</li>
+      <li><b>V2 — orlo luminoso</b>. Il contenitore diventa quasi invisibile (bianco al 18% / nero al 22%) e resta
+        leggibile solo grazie all'<b>orlo chiaro</b> e al blur più forte (24px, saturate 200%). La lente attiva è
+        quasi bianca piena (88%) con ombra esterna: la più «liquid glass» delle tre, e la più scenografica —
+        ma il contenitore senza orlo sparirebbe su un fondo chiaro uniforme.</li>
+      <li><b>V3 — doppio vetro</b>. Riflesso diagonale sul contenitore e riflesso inverso sulla lente, più un filo
+        scuro al 12% che disegna il contorno anche quando tutto è bianco. Molto ricca, ma due gradienti nella stessa
+        pillola iniziano a pesare su una barra che deve restare leggera.</li>
+    </ul>
+    <p style="margin-top:10px">
+      Tutte e tre usano <code>backdrop-filter: blur() saturate()</code> come <code>app-liquid-surface</code>, quindi
+      niente nuove dipendenze né immagini: si implementano in <code>globals.css</code> (token del vetro) e restano
+      valide le misure attuali (40px di altezza, 12px di testo, <code>px-3</code>) — nessuna modifica al layout.
+    </p>
+  </footer>
+</div>
+
+<script>
+  const GRUPPI = [
+    { nome: 'cambi', voci: ['Turno', 'Ferie'] },
+    { nome: 'turni', voci: ['Quotidiani', 'Ferie'] },
+  ];
+  const VARIANTI = [
+    { id: 'ora', badge: '0', nome: "Com'è ora (vetro piatto)" },
+    { id: 'v1', badge: 'V1', rec: true, nome: 'Lente: riflesso in alto + lente fredda' },
+    { id: 'v2', badge: 'V2', nome: 'Orlo luminoso: contenitore quasi invisibile' },
+    { id: 'v3', badge: 'V3', nome: 'Doppio vetro: riflessi diagonali' },
+  ];
+
+  const switcher = (v, voci, attiva) => `
+    <div class="sw sw--${v.id}">
+      ${voci.map((voce, i) => `<a href="#" aria-current="${i === attiva ? 'page' : 'false'}" class="${i === attiva ? 'on' : ''}">${voce}</a>`).join('')}
+    </div>`
+
+  const shot = (v, tema, gruppo, attiva) => `
+    <div class="shot">
+      <span class="shotlab">${tema} · ${gruppo.nome} · «${gruppo.voci[attiva]}» selezionato</span>
+      <div class="stage">
+        <div class="fake" aria-hidden="true"><i></i><i></i><i></i></div>
+        ${switcher(v, gruppo.voci, attiva)}
+      </div>
+    </div>`
+
+  for (const stack of document.querySelectorAll('.stack')) {
+    const tema = stack.dataset.theme
+    stack.innerHTML = VARIANTI.map(v => `
+      <div class="variant">
+        <div class="vhead">
+          <span class="badge${v.rec ? ' rec' : ''}">${v.badge}</span>
+          <h3>${v.nome}</h3>
+        </div>
+        ${GRUPPI.flatMap(g => [0, 1].map(i => shot(v, tema, g, i))).join('')}
+      </div>`).join('')
+  }
+</script>
+</body>
+</html>
