@@ -28,7 +28,6 @@ Management API, `SUPABASE_ACCESS_TOKEN`. Il ref dev è `uokfixddsuqcjddbfkln`, p
 | Script | A cosa serve | Uso |
 |---|---|---|
 | `check-notif-templates.mjs` | **Contratto del registry notifiche**: chiavi uniche, override applicati/ripristinati, variabili, legame registry↔route (nessun titolo hardcoded). Da rilanciare quando si tocca `lib/notification-templates.ts` o un route push. | `node scripts/check-notif-templates.mjs` |
-| `check-design-tokens.mjs` | **Contratto del design system duale** (M1–M5): stesse chiavi token nei blocchi di piattaforma, chiavi DEVONO-DIFFERIRE, utility tipografiche collegate, contrasti AA misurati con la matematica di `lib/color.ts`, ratchet delle regex UA. Da rilanciare quando si toccano `globals.css` o `lib/platform.ts`. | `node scripts/check-design-tokens.mjs` |
 | `sala-gialli-mese.mjs` | Sonda manuale d'emergenza: dice quanto è ricco di celle gialle il mese caricato (i test E2E dei gialli sono tarati su un mese ricco: se cambia il DATO, le loro guardie diventano rosse). | `node scripts/sala-gialli-mese.mjs [YYYY-MM]` |
 
 ## Test E2E, icone e misure

@@ -326,8 +326,8 @@ degenerato «tutti nella stessa sezione». Il primo cattura il sintomo originale
 (i «G»).
 
 CONTROLLO NEGATIVO fatto: rimettendo il pattern rotto nel DB i tre test diventano
-ROSSI e il ripristino torna verde — sonda
-`scripts/.dbg-controllo-negativo-rotondo.mjs` (scrive con try/finally, quindi
+ROSSI e il ripristino torna verde — provato con
+una sonda usa-e-getta (scritta e poi cancellata: scriveva con try/finally, quindi
 ripristina anche se qualcosa va storto).
 
 ## La regola delle card scoperte (`tests/sala-scoperto.spec.ts`)

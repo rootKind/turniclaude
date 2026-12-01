@@ -1,42 +1,17 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { E2E_BASE_URL } from './employee-session'
 import { apriVoceFabConRitentativo } from './tuoturno'
 
 /**
- * Smoke: NESSUN testo della tabella Confronto troncato, a 320px (piccolo) e
- * 390px (iPhone Pro Max).
- *
- * Un solo bersaglio: l'app REALE sul dev server già avviato (vedi AGENTS.md;
- * porta da `E2E_BASE_URL`, default localhost:3000). I due mockup statici che
- * facevano da rete di regressione (`mockups/confronta-320px.html` e
- * `confronta-dashed-e-due-righe.html`) sono stati rimossi il 02/12/2026
- * insieme agli altri mockup. SENZA sessione il test salta (Supabase tiene la
- * sessione in cookie httpOnly, non riproducibile qui).
+ * Smoke: nessun testo della tabella Confronto troncato, a 320 e 390px, sull'app
+ * REALE (porta da `E2E_BASE_URL`, default localhost:3000). Senza sessione il
+ * test si autosalta: Supabase tiene la sessione in cookie httpOnly.
  *
  * «Troncato» = scrollWidth > clientWidth su una riga con `truncate`
- * (white-space: nowrap + overflow hidden): l'ellipsis sta sostituendo lettere.
+ * (nowrap + overflow hidden): l'ellipsis sta sostituendo lettere.
  */
-const WIDTHS = [320, 390]
-
-/** Testi di card il cui contenuto sfora la propria box (ellipsis attiva). */
-async function findClipped(page: Page, selector: string): Promise<string[]> {
-  return page.evaluate(sel => {
-    const bad: string[] = []
-    document.querySelectorAll(sel).forEach(el => {
-      const box = el as HTMLElement
-      const inner = box.innerText.trim()
-      if (!inner) return
-      if (box.scrollWidth > box.clientWidth) {
-        bad.push(`${sel} "${inner}" scroll=${box.scrollWidth} client=${box.clientWidth}`)
-      }
-    })
-    return bad
-  }, selector)
-}
-
 test.describe('Confronto: nessun testo di card troncato', () => {
-  for (const width of WIDTHS) {
+  for (const width of [320, 390]) {
     test(`app reale: tabella di confronto @ ${width}px`, async ({ page }) => {
       test.setTimeout(45_000)
       await page.setViewportSize({ width, height: 844 })
@@ -70,8 +45,18 @@ test.describe('Confronto: nessun testo di card troncato', () => {
       const table = page.locator('.cmp-table')
       const opened = await table.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
       if (!opened) test.skip(true, 'la tabella non si è aperta (elenco persone o dati mancanti)')
-      // NESSUN testo di card troncato (turno, sezione, codici interi).
-      const clipped = await findClipped(page, '.cmp-table .cell-day')
+      // Nessun testo di card troncato (turno, sezione, codici interi).
+      const clipped = await page.evaluate(() => {
+        const bad: string[] = []
+        document.querySelectorAll('.cmp-table .cell-day').forEach(el => {
+          const box = el as HTMLElement
+          const testo = box.innerText.trim()
+          if (testo && box.scrollWidth > box.clientWidth) {
+            bad.push(`"${testo}" scroll=${box.scrollWidth} client=${box.clientWidth}`)
+          }
+        })
+        return bad
+      })
       expect(clipped, clipped.join('\n')).toEqual([])
       // E niente barra di scorrimento orizzontale: il cap colonne deve bastare.
       const overflow = await page.evaluate(() => {

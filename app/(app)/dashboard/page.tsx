@@ -191,8 +191,7 @@ function DashboardContent() {
               Qui troverai i forms della segreteria della sala. Congedi, stanzette ed eventuali.
             </DialogDescription>
           </DialogHeader>
-          {/* Riga vuota fra descrizione e tasti (01/12/2026): la descrizione si
-              legge come un blocco a sé e i moduli non le stanno attaccati. */}
+          {/* Riga vuota fra descrizione e moduli (01/12/2026). */}
           <div className="h-2" aria-hidden="true" />
           {formsLinks.length === 0 ? (
             <p className="text-sm text-muted-foreground">
