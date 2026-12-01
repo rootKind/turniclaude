@@ -1,7 +1,12 @@
 'use client'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { getAppSettings, DEFAULTS as SETTINGS_DEFAULTS, type AppSettings } from '@/lib/queries/app-settings'
+import {
+  getAppSettings,
+  normalizzaFormsLinks,
+  DEFAULTS as SETTINGS_DEFAULTS,
+  type AppSettings,
+} from '@/lib/queries/app-settings'
 import { makeCacheKey } from '@/lib/cache'
 
 const APP_SETTINGS_QUERY_KEY = ['app-settings'] as const
@@ -11,7 +16,18 @@ function getCached(): AppSettings | undefined {
   try {
     const raw = localStorage.getItem(CACHE_KEY())
     if (!raw) return undefined
-    return JSON.parse(raw).data as AppSettings
+    const salvate = JSON.parse(raw).data as Partial<AppSettings> | undefined
+    if (!salvate) return undefined
+    // Merge sui DEFAULT, non la copia così com'è: una cache scritta PRIMA che un
+    // campo esistesse non ce l'ha, e chi lo usa esplode al primo render.
+    // (01/12/2026: `forms_links` è arrivata col pulsante «Forms» e chi aveva la
+    // cache vecchia vedeva «This page couldn't load» sulla dashboard, perché
+    // `forms_links` era undefined e il dialog ne leggeva la lunghezza.)
+    return {
+      ...SETTINGS_DEFAULTS,
+      ...salvate,
+      forms_links: normalizzaFormsLinks(salvate.forms_links),
+    }
   } catch { return undefined }
 }
 
