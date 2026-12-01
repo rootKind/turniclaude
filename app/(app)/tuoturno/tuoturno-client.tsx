@@ -25,6 +25,7 @@ import {
   type SalaCodeKind,
 } from '@/lib/sala-month'
 import { CardColorPanel } from '@/components/sala/card-color-panel'
+import { PageHeader } from '@/components/nav/page-header'
 import {
   cardPaletteStore,
   CARD_TINT_CLASS,
@@ -532,13 +533,8 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
   // quella che si sta compilando nel popup.
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
-  // Stato confronto → bottom-nav (per la voce mini-Fab «Tuo turno»): l'evento
-  // dice alla navbar di rileggere lo stato condiviso (detail é compatibilità).
-  useEffect(() => {
-    const w = window as unknown as { __tuoturnoCompareActive?: boolean }
-    w.__tuoturnoCompareActive = compareIds.length >= 2
-    document.dispatchEvent(new CustomEvent('tuoturno-compare-state', { detail: { active: compareIds.length >= 2 } }))
-  }, [compareIds])
+  const comparing = compareIds.length >= 2
+
   const [compareDraft, setCompareDraft] = useState<string[]>([])
   // Pannello «Personalizza» + palette e stile delle modifiche (persistiti in locale).
   const [colorsOpen, setColorsOpen] = useState(false)
@@ -698,12 +694,11 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
     // del viewport al fondo della nav mese) + SOTTO (dal top della bottom nav al
     // fondo del viewport; se la nav copre l'ultimo pixel, la tabella finirebbe sotto).
     const top = monthNavRef.current?.getBoundingClientRect().bottom ?? 0
-    const nav = document.querySelector('nav')
+    const nav = document.querySelector('nav[aria-label="Navigazione principale"]')
     const bottom = nav ? Math.max(0, window.innerHeight - nav.getBoundingClientRect().top) : 0
     const next = Math.round(top + bottom)
     setChromePx(prev => (prev === next ? prev : next))
   }, [])
-  const comparing = compareIds.length >= 2
   useEffect(() => {
     if (!comparing) return
     let raf = requestAnimationFrame(measureChrome)
@@ -715,6 +710,30 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
     () => compareIds.map(id => users.find(u => u.id === id)).filter((u): u is UserOption => !!u),
     [compareIds, users],
   )
+  const topBarTitle = comparing ? `Confronto fra ${comparePeople.length} dipendenti` : displayName
+
+  useEffect(() => {
+    const w = window as unknown as { __tuoturnoCompareActive?: boolean; __tuoturnoHeaderText?: string }
+    w.__tuoturnoCompareActive = comparing
+    w.__tuoturnoHeaderText = topBarTitle
+    document.dispatchEvent(new CustomEvent('tuoturno-compare-state', { detail: { active: comparing } }))
+    document.dispatchEvent(new CustomEvent('tuoturno-header-state', { detail: { text: topBarTitle } }))
+  }, [comparing, topBarTitle])
+
+  useEffect(() => () => {
+    const w = window as unknown as { __tuoturnoCompareActive?: boolean; __tuoturnoHeaderText?: string }
+    w.__tuoturnoCompareActive = false
+    w.__tuoturnoHeaderText = ''
+    document.dispatchEvent(new CustomEvent('tuoturno-compare-state', { detail: { active: false } }))
+    document.dispatchEvent(new CustomEvent('tuoturno-header-state', { detail: { text: '' } }))
+  }, [])
+
+  useEffect(() => {
+    const openPicker = () => { setQuery(''); setPickerOpen(true) }
+    document.addEventListener('tuoturno-open-user-picker', openPicker)
+    return () => document.removeEventListener('tuoturno-open-user-picker', openPicker)
+  }, [])
+
   const compareRows = useMemo<CompareRow[]>(() => {
     if (!comparing) return []
     return comparePeople.map(u => {
@@ -796,7 +815,7 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
   useEffect(() => {
     const skip = (t: EventTarget | null) =>
       t instanceof Element &&
-      !!t.closest('.month-pop, [role="dialog"], [data-radix-popper-content-wrapper]')
+      !!t.closest('.month-pop, [role="dialog"], [data-radix-popper-content-wrapper], [data-page-swipe-nav]')
     const onTouchStart = (e: TouchEvent) => {
       if (skip(e.target)) { touchStart.current = null; return }
       touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
@@ -854,79 +873,26 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
   }
 
   return (
-    <main data-pending-ring={pendingRing} className="max-w-lg mx-auto px-3 pt-6 pb-4">
-      {/* Intestazione: tocca il nome per cambiare persona; le azioni (confronto,
-          personalizzazione) vivono nel Fab in basso a destra, con mini-Fab che spuntano */}
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-snug">Il tuo turno</h1>
-          {comparing ? (
-            <p className="mt-0.5 truncate text-base text-muted-foreground">
-              <span className="font-semibold text-foreground">Confronto fra {comparePeople.length}</span> dipendenti
+    <main data-pending-ring={pendingRing} className="max-w-lg mx-auto px-3 pt-20 pb-4">
+      <PageHeader
+        datepicker={<div ref={monthNavRef} className="flex items-center justify-between gap-1">
+          <button onClick={goPrev} aria-label="Mese precedente" className="p-2 rounded-xl border border-border/60 hover:bg-muted transition-colors"><ChevronLeft size={20} /></button>
+          <div className="text-center">
+            <div className="relative inline-block">
+              <button type="button" onClick={() => setMonthPickerOpen(v => !v)} aria-label="Scegli mese e anno" aria-expanded={monthPickerOpen} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-semibold leading-tight text-lg hover:bg-muted active:bg-muted transition-colors">
+                {formatMonthLabel(month)}
+                <ChevronDown size={16} className={cn('text-muted-foreground transition-transform', monthPickerOpen && 'rotate-180')} />
+              </button>
+              {monthPickerOpen && <MonthYearPicker month={month} uploadedMonths={uploadedMonths} onPick={m => { setMonth(m); setMonthPickerOpen(false) }} onClose={() => setMonthPickerOpen(false)} />}
+            </div>
+            <p className={cn('text-[11px] leading-tight', isRealMonth ? 'text-primary' : 'text-muted-foreground')}>
+              {isRealMonth ? (loadingReal ? 'caricamento…' : 'turni reali (PDF)') : 'turni teorici'}
             </p>
-          ) : (
-            <button
-              onClick={() => { setQuery(''); setPickerOpen(true) }}
-              className="mt-0.5 inline-flex items-center gap-1.5 text-base text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Scegli di chi vedere i turni"
-            >
-              <span className="font-semibold text-foreground">{displayName}</span>
-              <ChevronDown size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Navigazione mese */}
-      <div ref={monthNavRef} className="flex items-center justify-between mb-3">
-        <button
-          onClick={goPrev}
-          aria-label="Mese precedente"
-          className="p-2 rounded-xl border border-border/60 hover:bg-muted transition-colors"
-        >
-          <ChevronLeft size={20} />
-        </button>
-        <div className="text-center">
-          {/* Mese e anno SELEZIONABILI: tap etichetta o frecce → menù di scelta rapida.
-              Il menù è ancorato al bottone (lo «span» mese anno): parte da lì, non
-              dalla caption sotto. */}
-          <div className="relative inline-block">
-            {/* Nessun bordo: l'affordance è il CHEVRON (segnale universale di
-                menù a tendina, come il trigger di turnisala) + il feedback hover. */}
-            <button
-              type="button"
-              onClick={() => setMonthPickerOpen(v => !v)}
-              aria-label="Scegli mese e anno"
-              aria-expanded={monthPickerOpen}
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-semibold leading-tight text-lg hover:bg-muted active:bg-muted transition-colors"
-            >
-              {formatMonthLabel(month)}
-              <ChevronDown size={16} className={cn('text-muted-foreground transition-transform', monthPickerOpen && 'rotate-180')} />
-            </button>
-            {monthPickerOpen && (
-              <MonthYearPicker
-                month={month}
-                uploadedMonths={uploadedMonths}
-                onPick={m => { setMonth(m); setMonthPickerOpen(false) }}
-                onClose={() => setMonthPickerOpen(false)}
-              />
-            )}
           </div>
-          <p className={cn('text-[11px] leading-tight', isRealMonth ? 'text-primary' : 'text-muted-foreground')}>
-            {isRealMonth
-              ? (loadingReal ? 'caricamento…' : 'turni reali (PDF)')
-              : 'turni teorici'}
-          </p>
-        </div>
-        <button
-          onClick={goNext}
-          aria-label="Mese successivo"
-          className="p-2 rounded-xl border border-border/60 hover:bg-muted transition-colors"
-        >
-          <ChevronRight size={20} />
-        </button>
-      </div>
-
+          <button onClick={goNext} aria-label="Mese successivo" className="p-2 rounded-xl border border-border/60 hover:bg-muted transition-colors"><ChevronRight size={20} /></button>
+        </div>}
+        className="mb-3"
+      />
       {comparing ? (
         loadingReal ? (
           // Il PDF del mese sta arrivando: righe skeleton, come le altre pagine.

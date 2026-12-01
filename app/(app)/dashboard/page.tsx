@@ -6,11 +6,11 @@ import { ShiftDialog } from '@/components/shifts/shift-dialog'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { usePush } from '@/hooks/use-push'
 import { isAdmin, isManager } from '@/types/database'
-import { X, Palmtree } from 'lucide-react'
+import { ClipboardList, ExternalLink, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-
-const CONGEDO_FORM_URL = 'https://forms.office.com/e/aQWL0B86kC'
+import { PageHeader } from '@/components/nav/page-header'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 type UserOption = { id: string; nome: string | null; cognome: string | null; is_secondary: boolean; is_manager?: boolean; is_dco_plus?: boolean }
 
@@ -20,7 +20,7 @@ function DashboardContent() {
   const asUserId = searchParams.get('as')
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [congedoOpen, setCongedoOpen] = useState(false)
+  const [formsOpen, setFormsOpen] = useState(false)
   const [viewSecondary, setViewSecondary] = useState(false)
   const [allUsers, setAllUsers] = useState<UserOption[]>([])
   const [impersonatedUser, setImpersonatedUser] = useState<UserOption | null>(null)
@@ -31,6 +31,9 @@ function DashboardContent() {
 
   const { profile } = useCurrentUser()
   const { registerServiceWorker } = usePush()
+  // Il contenuto del pulsante «Forms» (link + didascalie) vive in app_settings:
+  // si cambia dal pannello admin, senza toccare l'app.
+  const { forms_links: formsLinks } = useAppSettings()
 
   const adminUser = profile ? isAdmin(profile.id) : false
   const managerUser = profile ? isManager(profile) : false
@@ -78,6 +81,12 @@ function DashboardContent() {
     return () => clearTimeout(t)
   }, [highlightShiftId, router, searchParams])
 
+  useEffect(() => {
+    const openForms = () => setFormsOpen(true)
+    document.addEventListener('dashboard-open-forms', openForms)
+    return () => document.removeEventListener('dashboard-open-forms', openForms)
+  }, [])
+
   // Track app access once per session (skip when admin is impersonating)
   useEffect(() => {
     if (!profile?.id || isImpersonating) return
@@ -108,6 +117,7 @@ function DashboardContent() {
 
   return (
     <main className="max-w-lg mx-auto px-4 pt-6 pb-4">
+      <PageHeader group="cambi" className="mb-0" />
       {/* Impersonation banner */}
       {isImpersonating && displayName && (
         <div className="flex items-center justify-between banner-impersonate rounded-xl px-3 py-2 mb-4 text-sm font-medium">
@@ -124,20 +134,6 @@ function DashboardContent() {
 
       <div className="flex items-center justify-between mb-4 pr-12 gap-y-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <h1 className="text-lg font-bold leading-snug">Turni Sala C.C.C.</h1>
-          {/* Richiesta congedo (modulo esterno) — stesso stile del tasto Esci (destructive + bordo).
-              La scritta "Chiedi congedo" è SEMPRE visibile (non interrotta da breakpoint):
-              se manca spazio la riga dell'header va a capo (flex-wrap sul contenitore), senza
-              mai nascondere la scritta — c'è spazio ben oltre le viewport strette del telefono. */}
-          <Button
-            variant="destructive"
-            onClick={() => setCongedoOpen(true)}
-            aria-label="Chiedi congedo"
-            className="flex-shrink-0 gap-1.5 px-3 rounded-full border-destructive/40"
-          >
-            <Palmtree size={16} strokeWidth={1.8} />
-            <span className="whitespace-nowrap">Chiedi congedo</span>
-          </Button>
           {/* Category toggle — hidden when impersonating (category is from impersonated user) */}
           {profile && canToggleCategory && !isImpersonating && (
             <button
@@ -186,25 +182,38 @@ function DashboardContent() {
         impersonatingUserId={isImpersonating ? effectiveUserId : undefined}
       />
 
-      <Dialog open={congedoOpen} onOpenChange={v => !v && setCongedoOpen(false)}>
+      <Dialog open={formsOpen} onOpenChange={v => !v && setFormsOpen(false)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Congedo</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList size={16} /> Forms
+            </DialogTitle>
             <DialogDescription>
-              Non hai trovato il cambio di cui hai bisogno? Chiedi congedo{' '}
-              <a
-                href={CONGEDO_FORM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-primary underline underline-offset-2 hover:opacity-70 transition-opacity"
-              >
-                qui
-              </a>
-              .
+              Non hai trovato il cambio di cui hai bisogno? Compila uno dei moduli.
             </DialogDescription>
           </DialogHeader>
+          {formsLinks.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nessun modulo configurato: un admin può aggiungerne dal pannello.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {formsLinks.map((link, index) => (
+                <a
+                  key={`${link.url}-${index}`}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ExternalLink size={15} className="shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 break-words">{link.caption || link.url}</span>
+                </a>
+              ))}
+            </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" className="w-full" onClick={() => setCongedoOpen(false)}>
+            <Button variant="outline" className="w-full" onClick={() => setFormsOpen(false)}>
               Chiudi
             </Button>
           </DialogFooter>

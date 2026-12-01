@@ -174,8 +174,14 @@ e i contratti ancora in uso (`check-notif-templates.mjs`, `verify-seed.mjs`).
   nuova superficie, aggiungere la variante `surface`.
 - **Responsive:** pagine `max-w-lg mx-auto px-4`; header con `flex-wrap` + `min-w-0`/
   `flex-shrink-0`: su schermi stretti si va a capo invece di straripare. Nessuna pagina deve
-  generare scroll orizzontale. NON nascondere «Chiedi congedo» con breakpoint (sta largo
+  generare scroll orizzontale. NON nascondere «Forms» (dashboard) con breakpoint (sta largo
   anche sotto 640px).
+- **Pulsante «Forms» di /dashboard: il contenuto è nel DB, non nel codice.** La bottom nav
+  emette `dashboard-open-forms`; il pannello legge `app_settings.forms_links` (migration 041)
+  — elenco `{caption, url}`, una didascalia per link — e lo edita `FormsLinksDialog`
+  (`components/admin/forms-links-dialog.tsx`). `normalizzaFormsLinks` scarta le righe senza
+  link e aggiunge `https://` a chi incolla il solo dominio; DB senza la colonna →
+  `FORMS_LINKS_DEFAULT` (il modulo congedo). Ogni ambiente ha il suo contenuto.
 - **Altezza pagina = min-height, MAI height fissa:** con `height` fissa i figli flex si
   comprimono e il contenuto resta sotto la bottom nav SENZA scroll. L'unico vincolo legittimo
   è `overflow-y:auto` su un contenitore interno esplicito (test: `tests/pages.spec.ts`).

@@ -1,8 +1,9 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { YearGateSkeleton } from '@/components/ui/year-gate-skeleton'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { PageHeader } from '@/components/nav/page-header'
+import { ChevronRight, X } from 'lucide-react'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { useDuplicateCognomi } from '@/hooks/use-users'
 import { formatDisplayName } from '@/lib/utils'
@@ -43,6 +44,7 @@ export default function TurniFeriePage() {
   const [yearOverrides, setYearOverrides] = useState<Map<string, VacationPeriod>>(new Map())
 
   const [swapOpen, setSwapOpen] = useState(false)
+  const swapSheetSwipeStart = useRef<number | null>(null)
   const [swapMode, setSwapMode] = useState<'move' | 'switch'>('move')
   const [swapUserId, setSwapUserId] = useState('')
   const [swapTargetPeriod, setSwapTargetPeriod] = useState<VacationPeriod>(1)
@@ -148,15 +150,20 @@ export default function TurniFeriePage() {
     : null
 
   useEffect(() => {
-    let startX = 0
-    let startY = 0
+    let touchStart: { x: number; y: number } | null = null
     function onTouchStart(e: TouchEvent) {
-      startX = e.touches[0].clientX
-      startY = e.touches[0].clientY
+      if (e.target instanceof Element && e.target.closest('[data-page-swipe-nav]')) {
+        touchStart = null
+        return
+      }
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }
     }
     function onTouchEnd(e: TouchEvent) {
-      const dx = e.changedTouches[0].clientX - startX
-      const dy = e.changedTouches[0].clientY - startY
+      const start = touchStart
+      touchStart = null
+      if (!start || (e.target instanceof Element && e.target.closest('[data-page-swipe-nav]'))) return
+      const dx = e.changedTouches[0].clientX - start.x
+      const dy = e.changedTouches[0].clientY - start.y
       if (Math.abs(dx) <= 50 || Math.abs(dy) > Math.abs(dx)) return
       setSelectedYear(y => Math.min(MAX_YEAR, Math.max(minYear, y + (dx > 0 ? -1 : 1))))
     }
@@ -261,37 +268,18 @@ export default function TurniFeriePage() {
   // visivo è identico (il contenuto entra e il min non supera il viewport).
   return (
     <main
-      className="mx-auto px-3 pt-5 max-w-2xl flex flex-col"
+      className="mx-auto min-h-[calc(100dvh-4rem)] max-w-2xl px-3 pb-2 pt-5 flex flex-col"
       style={{ minHeight: 'calc(100dvh - 4rem)' }}
     >
-      <div className="flex items-center flex-wrap gap-2 mb-3 bg-card border border-border rounded-xl pl-3 pr-3 py-2 mr-14">
-        <h1 className="text-lg font-bold flex-1 min-w-[120px]">Turni Ferie</h1>
-        {canManage && (
-          <button
-            onClick={() => setViewSecondary(v => !v)}
-            className="text-xs font-medium px-2 py-0.5 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
-          >
-            {viewSecondary ? 'DCO' : 'Noni'}
-          </button>
-        )}
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setSelectedYear(y => Math.max(minYear, y - 1))}
-            disabled={selectedYear <= minYear}
-            className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span className="text-sm font-semibold tabular-nums w-14 text-center">{selectedYear}</span>
-          <button
-            onClick={() => setSelectedYear(y => Math.min(MAX_YEAR, y + 1))}
-            disabled={selectedYear >= MAX_YEAR}
-            className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      </div>
+      <PageHeader group="turni" className="mb-2" filters={canManage ? (
+        <button
+          onClick={() => setViewSecondary(v => !v)}
+          className="text-xs font-medium px-3 py-2 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
+          aria-label="Cambia gruppo turni"
+        >
+          {viewSecondary ? 'DCO' : 'Noni'}
+        </button>
+      ) : undefined} />
 
       <div className="grid grid-cols-2 gap-2" style={{ gridTemplateRows: 'repeat(3, auto)' }}>
         {grouped.map(({ period, meta, users }, index) => {
@@ -365,9 +353,31 @@ export default function TurniFeriePage() {
           )
         })}
       </div>
+      <footer className="mt-auto pt-3 pb-[calc(6rem_+_env(safe-area-inset-bottom,0px))] text-center text-[11px] text-muted-foreground/60" aria-label={`Anno ${selectedYear}`}>
+        {selectedYear}
+      </footer>
       {swapOpen && canManage && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 pb-20 px-4">
-          <div className="w-full max-w-sm bg-card border border-border rounded-2xl shadow-xl overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 px-2 backdrop-blur-sm sm:items-center sm:px-4"
+          onClick={event => { if (event.target === event.currentTarget) setSwapOpen(false) }}
+        >
+          <div className="w-full max-w-sm max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-3xl border border-border bg-card pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-3xl">
+            <button
+              type="button"
+              aria-label="Chiudi pannello"
+              className="mx-auto flex h-8 w-14 touch-none items-center justify-center"
+              onPointerDown={event => {
+                swapSheetSwipeStart.current = event.clientY
+                event.currentTarget.setPointerCapture(event.pointerId)
+              }}
+              onPointerUp={event => {
+                if (swapSheetSwipeStart.current !== null && event.clientY - swapSheetSwipeStart.current > 56) setSwapOpen(false)
+                swapSheetSwipeStart.current = null
+              }}
+              onPointerCancel={() => { swapSheetSwipeStart.current = null }}
+            >
+              <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted-foreground/35" />
+            </button>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="font-semibold text-sm">Gestisci periodi</span>
               <button onClick={() => setSwapOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">

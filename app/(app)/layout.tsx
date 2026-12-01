@@ -1,5 +1,4 @@
 import { AppChrome } from '@/components/providers/app-chrome'
-import { NotificationBell } from '@/components/notifications/notification-bell'
 
 /**
  * LAYOUT DELLE PAGINE AUTENTICATE — deliberatamente SENZA lavoro server.
@@ -18,16 +17,7 @@ import { NotificationBell } from '@/components/notifications/notification-bell'
  * ogni prefisso protetto — /dashboard, /turnisala, /turniferie, /vacanze,
  * /tuoturno, /impostazioni, /notifiche, /admin — e rimanda a /login chi non ha
  * sessione. La chrome per-utente (admin/manager/badge) è client: app-chrome.tsx.
- *
- * QUI RESTA IL CAMPANELLO (`NotificationBell`): su questo ramo la barra in basso
- * è ancora quella vecchia, che non lo disegna da sé. Sul ramo dev il campanello
- * vive dentro la nuova barra, e questo import sparirà con lei.
  */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <AppChrome>{children}</AppChrome>
-      <NotificationBell />
-    </>
-  )
+  return <AppChrome>{children}</AppChrome>
 }

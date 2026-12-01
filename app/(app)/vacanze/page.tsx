@@ -1,7 +1,6 @@
 'use client'
 import { useEffect, useState, Suspense } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCurrentUser } from '@/hooks/use-current-user'
@@ -11,8 +10,10 @@ import { getMyVacationAssignment } from '@/lib/queries/vacations'
 import { VACATION_PERIOD_LABELS } from '@/lib/vacations'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { VacationRequestList } from '@/components/vacanze/vacation-request-list'
+import { cn } from '@/lib/utils'
 import { VacationRequestDialog } from '@/components/vacanze/vacation-request-dialog'
 import { YearGateSkeleton } from '@/components/ui/year-gate-skeleton'
+import { PageHeader } from '@/components/nav/page-header'
 import type { VacationPeriod } from '@/types/database'
 
 const MAX_YEAR = 2099
@@ -113,16 +114,21 @@ function VacanzeContent() {
   }
 
   useEffect(() => {
-    let startX = 0
-    let startY = 0
+    let touchStart: { x: number; y: number } | null = null
     function onTouchStart(e: TouchEvent) {
-      startX = e.touches[0].clientX
-      startY = e.touches[0].clientY
+      if (e.target instanceof Element && e.target.closest('[data-page-swipe-nav]')) {
+        touchStart = null
+        return
+      }
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }
     }
     function onTouchEnd(e: TouchEvent) {
+      const start = touchStart
+      touchStart = null
+      if (!start || (e.target instanceof Element && e.target.closest('[data-page-swipe-nav]'))) return
       if (minYear === null) return
-      const dx = e.changedTouches[0].clientX - startX
-      const dy = e.changedTouches[0].clientY - startY
+      const dx = e.changedTouches[0].clientX - start.x
+      const dy = e.changedTouches[0].clientY - start.y
       if (Math.abs(dx) <= 50 || Math.abs(dy) > Math.abs(dx)) return
       setSelectedYear(y => Math.min(MAX_YEAR, Math.max(minYear, y + (dx > 0 ? -1 : 1))))
     }
@@ -143,49 +149,43 @@ function VacanzeContent() {
 
   return (
     <main className="max-w-lg mx-auto px-4 pt-6 pb-4">
-      <div className="flex items-center flex-wrap gap-2 mb-3 pr-12">
-        <h1 className="text-lg font-bold min-w-[120px]">Ferie Sala C.C.C.</h1>
-        {profile && canToggleCategory && (
-          <button
-            onClick={() => setViewSecondary(v => !v)}
-            className="text-xs font-medium px-2 py-0.5 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
-          >
-            {viewSecondary ? 'DCO' : 'Noni'}
-          </button>
-        )}
-      </div>
-
-      {/* Periodo ferie con navigazione anno */}
-      <motion.div
-        key={displayYear}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.15, ease: 'easeOut' }}
-        className="mb-4 px-3 py-2.5 rounded-xl offered-box border flex items-center gap-2"
-      >
-        <button
-          onClick={() => changeYear(-1)}
-          disabled={displayYear <= minYear}
-          className="p-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors flex-shrink-0"
-        >
-          <ChevronLeft size={16} className="text-offered-label" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <p className="text-[11px] text-offered-label font-medium uppercase tracking-wide mb-0.5">
-            Il tuo periodo {displayYear}
-          </p>
-          <p className="text-[14px] font-semibold text-offered-value">
-            {periodLabelYear === displayYear ? (periodLabel ?? '—') : '—'}
-          </p>
+      <PageHeader group="cambi" className="mb-2" filters={(
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className={cn(
+            'inline-flex h-9 max-w-full items-center gap-0.5 rounded-full border px-1',
+            periodLabelYear === displayYear && myPeriodThisYear != null ? `p${myPeriodThisYear}-pill` : 'offered-box text-offered-label',
+          )}>
+            <button
+              onClick={() => changeYear(-1)}
+              disabled={displayYear <= minYear}
+              aria-label="Anno precedente"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span className="max-w-[12rem] truncate px-1 text-[10px] font-semibold">
+              {periodLabelYear === displayYear ? (periodLabel ?? 'Periodo non noto') : 'Periodo…'} · {displayYear}
+            </span>
+            <button
+              onClick={() => changeYear(1)}
+              disabled={displayYear >= MAX_YEAR}
+              aria-label="Anno successivo"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
+          {profile && canToggleCategory && (
+            <button
+              onClick={() => setViewSecondary(v => !v)}
+              className="text-xs font-medium px-3 py-2 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
+              aria-label="Cambia gruppo turni"
+            >
+              {viewSecondary ? 'DCO' : 'Noni'}
+            </button>
+          )}
         </div>
-        <button
-          onClick={() => changeYear(1)}
-          disabled={displayYear >= MAX_YEAR}
-          className="p-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors flex-shrink-0"
-        >
-          <ChevronRight size={16} className="text-offered-label" />
-        </button>
-      </motion.div>
+      )} />
 
       <VacationRequestList
         isSecondary={effectiveIsSecondary}
