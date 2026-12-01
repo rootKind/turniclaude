@@ -64,13 +64,8 @@ docs/
 graphify-out/
 
 # temp/local files
-ferie.pdf
 supabase/.temp/
-android.png
-iphone.jpg
 
-.vercel
-.env*
 .env.e2e
 
 # ---------------------------------------------------------------------------
