@@ -190,6 +190,15 @@ e i contratti ancora in uso (`check-notif-templates.mjs`, `verify-seed.mjs`).
   leggibile da `nav-lastpage` in localStorage. Il manager ha un ciclo di navigazione
   dedicato (`MANAGER_CYCLE`). Il pannello admin ha la X (`router.back()`): da PC è fuori dal
   gruppo `(app)`, senza bottom nav.
+- **Toolbar /turnisala — N/M/P sono SOLO lettere** (01/12/2026): niente scatole, niente
+  sfondi, nessuna tinta per fascia. L'attivo è inchiostro + peso 800 + barretta di 2px
+  **larga quanto la lettera** (`.sala-toolbar-underline`, un figlio del bottone: su un
+  pseudo-elemento prenderebbe la larghezza della cella). `.sala-toolbar-chip` resta il
+  MARCATORE dell'attivo — i test `selectShift` la cercano per nome, non rinominarla. Il
+  testo spento è `text-foreground/70` (5,97:1 chiaro · 5,50:1 scuro): `--muted-foreground`
+  sulla banda scura stava a 3,71:1, sotto AA. La banda della barra è `--sala-card-title-bg`
+  (#dfe8f2 / #454545), non il corpo card: su quella la vecchia chip piena era 1,00:1.
+  Non reintrodurre pillole o bordi attorno ai tre tasti.
 - **Anno minimo (gate + skeleton UNICO):** `min_year_turniferie`/`min_year_vacanze` da
   `app_settings`; skeleton `components/ui/year-gate-skeleton.tsx` (varianti turniferie/vacanze)
   finché `minYear === null` (mai flash dell'anno corrente); fetch con fallback
