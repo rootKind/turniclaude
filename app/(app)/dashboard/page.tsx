@@ -188,9 +188,12 @@ function DashboardContent() {
               <ClipboardList size={16} /> Forms
             </DialogTitle>
             <DialogDescription>
-              Non hai trovato il cambio di cui hai bisogno? Compila uno dei moduli.
+              Qui troverai i forms della segreteria della sala. Congedi, stanzette ed eventuali.
             </DialogDescription>
           </DialogHeader>
+          {/* Riga vuota fra descrizione e tasti (01/12/2026): la descrizione si
+              legge come un blocco a sé e i moduli non le stanno attaccati. */}
+          <div className="h-2" aria-hidden="true" />
           {formsLinks.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Nessun modulo configurato: un admin può aggiungerne dal pannello.

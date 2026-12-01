@@ -110,3 +110,14 @@ scripts/backup-riposi-prod-*.json
 scripts/backup-*.json
 scripts/piano-*.json
 scripts/dati-*.mjs
+
+# ---------------------------------------------------------------------------
+# Log e file temporanei delle sessioni locali (17/09/2026 in poi): anteprime del
+# dev server, sonde, prove FPS. Rumore in VSCode fra i «non tracciati» e
+# rischio che finisca in un commit.
+# ---------------------------------------------------------------------------
+/.out*
+/.tmp-*
+
+# Foglio di lavoro dell'ufficio: dati, non codice (come «Turni esempio/»).
+/teorici.xlsx
