@@ -924,11 +924,17 @@
 
   /* Sala toolbar — sfondo card d'intestazione + chip selezionato + navigazione mese */
   .sala-toolbar-bg   { background-color: var(--sala-toolbar-bg); }
-  .sala-toolbar-chip { background: var(--sala-toolbar-chip-bg) !important; color: var(--sala-toolbar-chip-text) !important; border-color: var(--sala-toolbar-chip-border) !important; }
+  /* Turno attivo della toolbar N/M/P (01/12/2026, variante H2): SOLO testo. Niente
+     sfondo e niente bordo — la chip piena era dello stesso colore della banda
+     (1,00:1) e non si vedeva. La barretta è un figlio (`.sala-toolbar-underline`)
+     così è larga esattamente quanto la lettera e non quanto la cella. La classe
+     `.sala-toolbar-chip` resta il MARCATORE dell'attivo: i test selectShift la
+     cercano, quindi non rinominarla. */
+  .sala-toolbar-chip { background: none !important; border-color: transparent !important; color: var(--sala-toolbar-chip-text) !important; }
+  .sala-toolbar-underline { position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; border-radius: 2px; background: currentColor; }
   .sala-toolbar-nav-bg     { background-color: var(--sala-toolbar-nav-bg); }
   .sala-toolbar-nav-border { border-color: var(--sala-toolbar-nav-border); }
   .sala-toolbar-nav-text   { color: var(--sala-toolbar-nav-text); }
-  .sala-toolbar-sep        { border-left: 1px solid var(--sala-toolbar-nav-border); }
 
   .desk-card-highlight {
     border-color: var(--sala-highlight-border);
@@ -1160,3 +1166,46 @@
 /* Il bottone-giorno è flex-col centrato: con la pillola in alto la cifra verrebbe
    a toccarla (gap −2px misurato). Si abbassa la cifra di 6px per lasciare aria. */
 .cal-has-shift { padding-top: 6px; }
+/* ── Dialog: scorrimento dal basso fuori dal thread principale (01/12/2026) ──
+   Prima il pannello usava `animate-in` + `slide-in-from-bottom` di tw-animate,
+   il cui keyframe anima ANCHE `filter: blur(var(--tw-enter-blur,0))`: pannello e
+   fondale finivano così su un layer con filtro, che non sta sul compositor.
+   Misurato sul banco `mockups/fps-dialog.html` (390×844 @3x, CPU rallentata 6×,
+   15 aperture per variante, due giri): la tecnica precedente perde l'1,1–4,5%
+   dei frame con un hitch da 33,4 ms a ogni apertura; questa perde 0–0,4%.
+   Regola: qui si animano SOLO transform e opacity, e il layer è promosso con
+   will-change PRIMA che l'animazione parta (senza promozione il primo frame
+   costa un raster e produce lo scatto d'ingresso).
+   NON reintrodurre `animate-in`/`slide-in-*` su questi due elementi. */
+@keyframes dialog-sheet-in {
+  from { opacity: .9; transform: translate3d(0, 100%, 0); }
+}
+@keyframes dialog-sheet-out {
+  to { opacity: .9; transform: translate3d(0, 100%, 0); }
+}
+@keyframes dialog-overlay-in { from { opacity: 0; } }
+@keyframes dialog-overlay-out { to { opacity: 0; } }
+
+.dialog-sheet[data-open] {
+  animation: dialog-sheet-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+.dialog-sheet[data-closed] {
+  animation: dialog-sheet-out 180ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: transform, opacity;
+}
+.dialog-overlay[data-open] {
+  animation: dialog-overlay-in 200ms ease;
+  will-change: opacity;
+}
+.dialog-overlay[data-closed] {
+  animation: dialog-overlay-out 160ms ease;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-sheet[data-open],
+  .dialog-sheet[data-closed],
+  .dialog-overlay[data-open],
+  .dialog-overlay[data-closed] { animation: none; }
+}

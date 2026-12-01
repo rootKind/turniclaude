@@ -1306,23 +1306,29 @@ export function DeskBoard({
               </>
             )}
             </div>
-            <div className="flex h-7 shrink-0 overflow-hidden rounded-md border border-border/60 text-xs font-semibold">
-              {SHIFT_ORDER.map((s, i) => {
+            {/* Turno N/M/P: solo lettere, nessuna scatola (01/12/2026, variante H2).
+                Il turno scelto lo dicono il peso e la barretta sotto la lettera
+                (`.sala-toolbar-chip` + `.sala-toolbar-underline`); `h-7 px-2` tengono
+                l'area di tocco a ~26x28, come i pulsanti di prima. */}
+            <div className="flex h-7 shrink-0 items-center text-xs font-semibold">
+              {SHIFT_ORDER.map(s => {
                 const isSelected = selectedShift === s
-                const prevNotSelected = i === 0 || selectedShift !== SHIFT_ORDER[i - 1]
                 return (
                   <button
                     key={s}
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedShift(s)}
-                    className={`min-h-7 px-2 transition-colors ${
+                    className={`relative flex h-7 items-center px-2 transition-colors ${
                       isSelected
-                        ? 'sala-toolbar-chip'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    } ${i > 0 && !isSelected && prevNotSelected ? 'sala-toolbar-sep' : ''}`}
+                        ? 'sala-toolbar-chip font-extrabold'
+                        : 'text-foreground/70 hover:text-foreground'
+                    }`}
                   >
-                    {s}
+                    <span className="relative">
+                      {s}
+                      {isSelected && <span aria-hidden="true" className="sala-toolbar-underline" />}
+                    </span>
                   </button>
                 )
               })}

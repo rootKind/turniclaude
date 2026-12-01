@@ -7,8 +7,7 @@ import { useCurrentUser } from '@/hooks/use-current-user'
 import { usePush } from '@/hooks/use-push'
 import { isAdmin, isManager } from '@/types/database'
 import { ClipboardList, ExternalLink, X } from 'lucide-react'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PageHeader } from '@/components/nav/page-header'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
@@ -212,11 +211,6 @@ function DashboardContent() {
               ))}
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" className="w-full" onClick={() => setFormsOpen(false)}>
-              Chiudi
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </main>
