@@ -5,7 +5,7 @@ import { ShiftList } from '@/components/shifts/shift-list'
 import { ShiftDialog } from '@/components/shifts/shift-dialog'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { usePush } from '@/hooks/use-push'
-import { isAdmin, isManager } from '@/types/database'
+import { isManager } from '@/types/database'
 import { ClipboardList, ExternalLink } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PageHeader } from '@/components/nav/page-header'
@@ -17,7 +17,6 @@ function DashboardContent() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formsOpen, setFormsOpen] = useState(false)
-  const [viewSecondary, setViewSecondary] = useState(false)
   const [highlightShiftId, setHighlightShiftId] = useState<number | undefined>(() => {
     const p = searchParams.get('shift')
     return p ? Number(p) : undefined
@@ -29,9 +28,7 @@ function DashboardContent() {
   // si cambia dal pannello admin, senza toccare l'app.
   const { forms_links: formsLinks } = useAppSettings()
 
-  const adminUser = profile ? isAdmin(profile.id) : false
   const managerUser = profile ? isManager(profile) : false
-  const canToggleCategory = adminUser || managerUser
 
   useEffect(() => {
     registerServiceWorker()
@@ -74,25 +71,12 @@ function DashboardContent() {
     }).catch(() => {})
   }, [profile?.id])
 
-  const effectiveIsSecondary = canToggleCategory ? viewSecondary : (profile?.is_secondary ?? false)
+  const effectiveIsSecondary = profile?.is_secondary ?? false
   const viewerIsDcoPlus = profile?.is_dco_plus ?? false
 
   return (
     <main className="max-w-lg mx-auto px-4 pt-6 pb-4">
       <PageHeader group="cambi" className="mb-0" />
-      <div className="flex items-center justify-between mb-4 pr-12 gap-y-2 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          {profile && canToggleCategory && (
-            <button
-              onClick={() => setViewSecondary(v => !v)}
-              className="text-xs font-medium px-2 py-0.5 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
-            >
-              {viewSecondary ? 'DCO' : 'Noni'}
-            </button>
-          )}
-        </div>
-      </div>
-
       <ShiftList
         isSecondary={effectiveIsSecondary}
         isDcoPlus={viewerIsDcoPlus}

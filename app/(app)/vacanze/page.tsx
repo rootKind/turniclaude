@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { isAdmin, isManager } from '@/types/database'
 import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { getMyVacationAssignment } from '@/lib/queries/vacations'
 import { VACATION_PERIOD_LABELS } from '@/lib/vacations'
@@ -24,7 +23,6 @@ function VacanzeContent() {
   const queryClient = useQueryClient()
 
   const { profile } = useCurrentUser()
-  const [viewSecondary, setViewSecondary] = useState(false)
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   const [myPeriodThisYear, setMyPeriodThisYear] = useState<VacationPeriod | null>(null)
   const [basePeriod, setBasePeriod] = useState<VacationPeriod | null>(null)
@@ -44,11 +42,8 @@ function VacanzeContent() {
     if (single) return [Number(single)]
     return []
   })
-  const adminUser = profile ? isAdmin(profile.id) : false
-  const managerUser = profile ? isManager(profile) : false
-  const canToggleCategory = adminUser || managerUser
   const loggedInUserId = profile?.id ?? ''
-  const effectiveIsSecondary = canToggleCategory ? viewSecondary : (profile?.is_secondary ?? false)
+  const effectiveIsSecondary = profile?.is_secondary ?? false
 
   // Anno effettivamente mostrato: clamp immediato al min_year (niente flash del periodo dell'anno precedente)
   const displayYear = minYear !== null ? Math.max(selectedYear, minYear) : selectedYear
@@ -177,15 +172,6 @@ function VacanzeContent() {
               <ChevronRight size={14} />
             </button>
           </div>
-          {profile && canToggleCategory && (
-            <button
-              onClick={() => setViewSecondary(v => !v)}
-              className="text-xs font-medium px-3 py-2 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
-              aria-label="Cambia gruppo turni"
-            >
-              {viewSecondary ? 'DCO' : 'Noni'}
-            </button>
-          )}
         </div>
       )} />
 
