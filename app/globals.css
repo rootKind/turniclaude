@@ -76,9 +76,6 @@
   --shift-own-interest-date-bg: #eef4f9;
   --shift-own-interest-border: #969696;
   /* Highlight — bianco su bordo nero leggero (niente ambra: non collide con la pill Pomeriggio) */
-  --shift-highlight-bg: #ffffff;
-  --shift-highlight-date-bg: #f4f8fb;
-  --shift-highlight-border: rgba(15,23,42,0.14);
 
   /* Shift type pill colors */
   --pill-mattina-bg: #dbeafe;
@@ -210,7 +207,6 @@
   --state-confirm-btn-text: #ffffff;
 
   /* Sala desk board — accento nero */
-  --desk-schedule-border: #c9dcee;
   --sala-highlight-border: #1c1c1c;
   --sala-own-badge-bg: #dbeafe;
   --sala-own-badge-border: #1c1c1c;
@@ -225,8 +221,6 @@
      --border come prima; nello scuro = colore del contorno delle card. */
   --sala-card-title-sep: var(--border);
   /* Sala — pill "Altri presenti" (dedicate, non usano --muted) */
-  --sala-present-pill-bg: #e6edf5;
-  --sala-present-pill-text: #1c1c1c;
   /* Sala — tinte dei GRUPPI «altre presenti» (richiesta 24/09/2026): ripuntate
      SULLE VARIABILI delle chip di /turnisala e della card verde di /tuoturno,
      così i gruppi seguono ESATTAMENTE le tinte delle chip (chiaro e scuro):
@@ -245,12 +239,7 @@
      card delle sezioni (come nel tema chiaro, dove già coincidevano); la chip
      selezionata N/M/P = colore del TITOLO delle card delle sezioni (banda titolo). */
   --sala-toolbar-bg: var(--sala-card-body-bg);
-  --sala-toolbar-chip-bg: var(--sala-card-title-bg);
   --sala-toolbar-chip-text: #1c1c1c;
-  --sala-toolbar-chip-border: var(--sala-card-title-bg);
-  --sala-toolbar-nav-bg: rgba(255,255,255,0);
-  --sala-toolbar-nav-border: #d5e0ec;
-  --sala-toolbar-nav-text: #1c1c1c;
 }
 
 .dark {
@@ -291,9 +280,6 @@
   --shift-own-interest-date-bg: #333333;
   --shift-own-interest-border: #8a8a8a;
   /* Highlight — bianco traslucido (B&W) */
-  --shift-highlight-bg: rgba(255,255,255,0.10);
-  --shift-highlight-date-bg: rgba(255,255,255,0.14);
-  --shift-highlight-border: rgba(255,255,255,0.30);
 
   /* Shift type pill colors — dark */
   --pill-mattina-bg: #1e3a5f;
@@ -415,7 +401,6 @@
   --state-confirm-btn-text: #ffffff;
 
   /* Sala — dark: highlight bianco, titolo più chiaro del corpo */
-  --desk-schedule-border: var(--border);
   --sala-highlight-border: #ffffff;
   --sala-own-badge-bg: rgba(255,255,255,0.14);
   --sala-own-badge-border: #ffffff;
@@ -429,8 +414,6 @@
   /* Sala — separatore titolo↔corpo dark: stesso colore del contorno delle card. */
   --sala-card-title-sep: var(--sala-card-border);
   /* Sala — pill "Altri presenti" — dark */
-  --sala-present-pill-bg: #363636;
-  --sala-present-pill-text: #f5f5f5;
   /* Sala — tinte GRUPPI «altre presenti» — dark (richiesta 24/09/2026):
      ripuntate alle VARIABILI delle chip/celle dark → stesse tinte delle chip
      P/M/N e delle card verdi, automaticamente coerenti col tema. */
@@ -446,12 +429,7 @@
      uniforme con /turniferie dove card d'intestazione e corpi periodo sono già #171717;
      chip selezionato = titolo card (#454545, prima bianco). */
   --sala-toolbar-bg: var(--sala-card-body-bg);
-  --sala-toolbar-chip-bg: var(--sala-card-title-bg);
   --sala-toolbar-chip-text: #f5f5f5;
-  --sala-toolbar-chip-border: var(--sala-card-title-bg);
-  --sala-toolbar-nav-bg: rgba(255,255,255,0);
-  --sala-toolbar-nav-border: #2e2e2e;
-  --sala-toolbar-nav-text: #f5f5f5;
 }
 
 @layer base {
@@ -514,7 +492,6 @@
   .shift-state-others       { background: var(--shift-others-bg); border: 1px solid var(--shift-others-border); }
   .shift-state-own-empty    { background: var(--shift-own-empty-bg); border: 1px solid var(--shift-own-empty-border); }
   .shift-state-own-interest { background: var(--shift-own-interest-bg); border: 1px solid var(--shift-own-interest-border); }
-  .shift-state-highlight    { background: var(--shift-highlight-bg); border: 1px solid var(--shift-highlight-border); }
 
   /* FIX 25/08/2026 (triangoli): il bordo laterale della card vive sul WRAPPER
      interno (shift-state-* qui sopra), NON su riga+pannello separati: i bordi di
@@ -529,7 +506,6 @@
   .shift-date-others        { background: var(--shift-others-date-bg); border-right: 1px solid var(--shift-others-date-border); }
   .shift-date-own-empty     { background: var(--shift-own-empty-date-bg); border-right: 1px solid var(--shift-own-empty-border); }
   .shift-date-own-interest  { background: var(--shift-own-interest-date-bg); border-right: 1px solid var(--shift-own-interest-border); }
-  .shift-date-highlight     { background: var(--shift-highlight-date-bg); border-right: 1px solid var(--shift-highlight-border); }
 
   /* Giunzioni interne del gruppo giorno (25/08/2026): la card NON prima del giorno
      ha il bordo alto TRASPARENTE (resta 1px di layout → nessun salto di altezza) e
@@ -764,7 +740,6 @@
   }
 
   /* Safe area for bottom nav */
-  .safe-area-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
   /* Safe area for top (status bar / notch — edge-to-edge) */
   .safe-area-pt { padding-top: env(safe-area-inset-top, 0px); }
@@ -884,7 +859,6 @@
   .pending-overlay { background: var(--state-pending-bg); }
   .confirm-overlay { background: var(--state-confirm-bg); }
 
-  .desk-schedule-border { border-color: var(--desk-schedule-border); }
 
   /* Sala desk card — parti dedicate (sfondo/bordo/titolo/corpo/tirocinante) */
   .sala-card-bg     { background-color: var(--sala-card-bg); }
@@ -893,7 +867,6 @@
   .sala-card-body   { background-color: var(--sala-card-body-bg); }
   .sala-card-tir    { background-color: var(--sala-card-tir-bg); }
   .sala-card-title-sep { border-color: var(--sala-card-title-sep); }
-  .sala-present-pill { background-color: var(--sala-present-pill-bg); color: var(--sala-present-pill-text); }
   /* ─── TESTO LUNGO NELLE CARD di /turnisala (richiesta 15/09/2026) ───
      La board è a 3 colonne fisse: la card misura 411px su desktop ma 114px a
      390px di schermo, e la card ha `overflow-hidden` → quello che non entra
@@ -932,9 +905,6 @@
      cercano, quindi non rinominarla. */
   .sala-toolbar-chip { background: none !important; border-color: transparent !important; color: var(--sala-toolbar-chip-text) !important; }
   .sala-toolbar-underline { position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; border-radius: 2px; background: currentColor; }
-  .sala-toolbar-nav-bg     { background-color: var(--sala-toolbar-nav-bg); }
-  .sala-toolbar-nav-border { border-color: var(--sala-toolbar-nav-border); }
-  .sala-toolbar-nav-text   { color: var(--sala-toolbar-nav-text); }
 
   .desk-card-highlight {
     border-color: var(--sala-highlight-border);
