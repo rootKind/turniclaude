@@ -8,7 +8,7 @@ import { useCurrentUser } from '@/hooks/use-current-user'
 import { useDuplicateCognomi } from '@/hooks/use-users'
 import { formatDisplayName } from '@/lib/utils'
 import { isAdmin, isManager } from '@/types/database'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { getAllVacationAssignmentsWithUsers, getVacationYearOverrides, type VacationAssignmentWithUser } from '@/lib/queries/vacations'
 import { VACATION_PERIOD_LABELS, getEffectivePeriodForYear } from '@/lib/vacations'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -24,7 +24,6 @@ const ALL_PERIODS: VacationPeriod[] = [1, 2, 3, 4, 5, 6]
 export default function TurniFeriePage() {
   const { profile } = useCurrentUser()
   const queryClient = useQueryClient()
-  const [viewSecondary, setViewSecondary] = useState(false)
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   // Cache-first (20/09/2026): come /vacanze — niente skeleton full-page in
   // attesa di app_settings; partiamo dai default e agganciamo appena risolve.
@@ -39,7 +38,7 @@ export default function TurniFeriePage() {
   const managerUser = profile ? isManager(profile) : false
   const canManage = adminUser || managerUser
   const loggedInUserId = profile?.id ?? ''
-  const effectiveIsSecondary = canManage ? viewSecondary : (profile?.is_secondary ?? false)
+  const effectiveIsSecondary = profile?.is_secondary ?? false
 
   const [yearOverrides, setYearOverrides] = useState<Map<string, VacationPeriod>>(new Map())
 
@@ -54,6 +53,8 @@ export default function TurniFeriePage() {
 
   useEffect(() => {
     localStorage.setItem('turni-last-page', '/turniferie')
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     // min_year arriva da useAppSettings (cache-first); realtime solo per
     // riallineare l'anno se l'admin cambia le impostazioni.
@@ -271,15 +272,7 @@ export default function TurniFeriePage() {
       className="mx-auto min-h-[calc(100dvh-4rem)] max-w-2xl px-3 pb-2 pt-5 flex flex-col"
       style={{ minHeight: 'calc(100dvh - 4rem)' }}
     >
-      <PageHeader group="turni" className="mb-2" filters={canManage ? (
-        <button
-          onClick={() => setViewSecondary(v => !v)}
-          className="text-xs font-medium px-3 py-2 rounded-full border border-current text-primary hover:bg-primary/10 transition-colors"
-          aria-label="Cambia gruppo turni"
-        >
-          {viewSecondary ? 'DCO' : 'Noni'}
-        </button>
-      ) : undefined} />
+      <PageHeader group="turni" className="mb-2" />
 
       <div className="grid grid-cols-2 gap-2" style={{ gridTemplateRows: 'repeat(3, auto)' }}>
         {grouped.map(({ period, meta, users }, index) => {

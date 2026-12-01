@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { getVacationRequestsWithInterests } from '@/lib/queries/vacations'
 import { makeCacheKey } from '@/lib/cache'
 import type { VacationRequestWithInterests } from '@/types/database'
@@ -31,6 +31,8 @@ export function useVacationRequests(isSecondary: boolean, year: number) {
   )
 
   useEffect(() => {
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     const channel = supabase
       .channel(channelId.current)

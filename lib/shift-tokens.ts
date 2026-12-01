@@ -65,7 +65,7 @@ export function buildSalaFocusUrl(input: {
   cognome: string
   nome?: string | null
   /** Parametri di CONTESTO della pagina di partenza da portarsi dietro (es. il
-   *  bypass del guard PWA `dev=…`, o l'impersonazione `as=…`): il salto non deve
+   *  bypass del guard PWA `dev=…`): il salto non deve
    *  far perdere il contesto in cui l'utente sta lavorando. I parametri della
    *  feature (m/d/t/c/n) vincono sempre. */
   from?: URLSearchParams | null
@@ -239,7 +239,7 @@ export function isSectionTurnToken(token: string | null | undefined): boolean {
 /**
  * Token del quale registrare la presenza senza sezione (per il raggruppamento).
  */
-export function isAltriPresentiToken(token: string): boolean {
+function isAltriPresentiToken(token: string): boolean {
   if (ABSENT_CODES.has(token)) return false
   // TUTOR con qualunque turno, incluse le guardie (GTUTOR — utente 22/09/2026;
   // G, GIAP, GRicTir, GRICTIR SENZA tutor restano invisibili).

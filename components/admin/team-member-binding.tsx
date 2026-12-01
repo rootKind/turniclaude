@@ -27,7 +27,7 @@ export interface MemberLike {
 }
 
 /** Cognomi omonimi fra gli utenti, come chiavi normalizzate («nevano»). */
-export function homonymCognomeKeys(users: MinimalUser[]): Set<string> {
+function homonymCognomeKeys(users: MinimalUser[]): Set<string> {
   const dup = buildDuplicateCognomi(users)
   const keys = new Set<string>()
   for (const k of dup) keys.add(k.toLowerCase())
@@ -44,7 +44,7 @@ export interface HomonymHint {
   suggestedName: string | null
 }
 
-export function homonymHintFor(
+function homonymHintFor(
   member: MemberLike,
   users: MinimalUser[],
   homonymKeys: Set<string>,

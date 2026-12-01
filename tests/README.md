@@ -85,14 +85,12 @@ che compilano e navigano insieme sporcherebbero la misura.
   altrimenti le richieste NON passano dai `route` del contesto e il popup del changelog che
   `browser-setup.ts` spegne si riapre, rendendo inerte la pagina e bloccando i click dei test. Le
   stesse spec girano su entrambi i motori: un comportamento che regge solo su uno è un difetto che non
-  abbiamo (dettagli e storia in `knowledge.md`, «Il motore di iOS entra nella suite»).
+  abbiamo (dettagli in AGENTS.md, «Test E2E»).
 
 ## Cosa copre
 
 | Test | Bersaglio | Copre |
 |---|---|---|
-| mockup 320px (peggior caso) | `mockups/confronta-320px.html` | sezioni larghe (TUTOR, DCIF, F.E., Trasf), cap colonne, zero overflow |
-| mockup dashed + due righe | `mockups/confronta-dashed-e-due-righe.html` | card split/strike (bordo 0 + tratteggio sulle metà), card sm due righe |
 | app reale | `http://localhost:3000/tuoturno` | tabella Confronto dal vivo: apertura FAB → dialog → selezione 2 persone, zero clipping, zero scroll |
 | gialli + evidenzia | `http://localhost:3000/turnisala` | `dipendente.spec.ts`: entrando COME il dipendente, la sua card si evidenzia (giallo richiedente e sostituto) e niente falsi positivi |
 | codici lunghi | `http://localhost:3000/tuoturno` | `tuoturno.spec.ts`: MM3M40/MDCCM… non tagliati nella griglia dei giorni, da 320px a 1280px |
@@ -328,8 +326,8 @@ degenerato «tutti nella stessa sezione». Il primo cattura il sintomo originale
 (i «G»).
 
 CONTROLLO NEGATIVO fatto: rimettendo il pattern rotto nel DB i tre test diventano
-ROSSI e il ripristino torna verde — sonda
-`scripts/.dbg-controllo-negativo-rotondo.mjs` (scrive con try/finally, quindi
+ROSSI e il ripristino torna verde — provato con
+una sonda usa-e-getta (scritta e poi cancellata: scriveva con try/finally, quindi
 ripristina anche se qualcosa va storto).
 
 ## La regola delle card scoperte (`tests/sala-scoperto.spec.ts`)

@@ -73,7 +73,6 @@ export function ShiftItem({ shift, currentUserId, loggedInUserId, isSecondary, i
 
   const isOwn = shift.user_id === currentUserId
   const canAdminAct = isAdmin(loggedInUserId)
-  const isImpersonating = currentUserId !== loggedInUserId
   const hasInterest = (shift.shift_interested_users?.length ?? 0) > 0
   const isInterested = shift.shift_interested_users?.some(i => i.user_id === currentUserId) ?? false
 
@@ -118,24 +117,15 @@ export function ShiftItem({ shift, currentUserId, loggedInUserId, isSecondary, i
   async function handleInterestToggle(e: React.MouseEvent) {
     e.stopPropagation()
     try {
-      if (isImpersonating) {
-        const res = await fetch('/api/admin/interests', {
-          method: isInterested ? 'DELETE' : 'POST',
+      await toggleInterest(shift.id, currentUserId, isInterested)
+      if (!isInterested) {
+        // Notify shift owner when adding interest (not removing)
+        const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
+        fetch('/api/push/notify', {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shift_id: shift.id, user_id: currentUserId }),
-        })
-        if (!res.ok) throw new Error('Interest toggle failed')
-      } else {
-        await toggleInterest(shift.id, currentUserId, isInterested)
-        if (!isInterested) {
-          // Notify shift owner when adding interest (not removing)
-          const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
-          fetch('/api/push/notify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'interest', shiftId: shift.id, actorName }),
-          }).catch(() => {})
-        }
+          body: JSON.stringify({ type: 'interest', shiftId: shift.id, actorName }),
+        }).catch(() => {})
       }
       queryClient.invalidateQueries({ queryKey: SHIFTS_QUERY_KEY(isSecondary, isDcoPlus) })
     } catch {
@@ -148,7 +138,7 @@ export function ShiftItem({ shift, currentUserId, loggedInUserId, isSecondary, i
     if (!confirmDelete) { setConfirmDelete(true); return }
     setConfirmDelete(false)
     try {
-      if (isOwn && !isImpersonating) {
+      if (isOwn) {
         await deleteShift(shift.id)
       } else {
         const res = await fetch(`/api/admin/shifts/${shift.id}`, { method: 'DELETE' })
@@ -315,7 +305,7 @@ export function ShiftItem({ shift, currentUserId, loggedInUserId, isSecondary, i
         offeredShift: shift.offered_shift,
         cognome: shift.user?.cognome ?? '',
         nome: shift.user?.nome,
-        // Contesto della dashboard (bypass del guard PWA, impersonazione): senza,
+        // Contesto della dashboard (bypass del guard PWA): senza,
         // il salto in un browser normale (anteprima, desktop) atterra sul guard.
         from: new URLSearchParams(window.location.search),
       })

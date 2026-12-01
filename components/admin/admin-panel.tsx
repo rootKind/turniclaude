@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BarChart2, Bell, Users, MessageSquare, ChevronRight, ClipboardList, Eye, EyeOff, ChevronLeft, FlaskConical, Megaphone, LayoutGrid, ArrowLeftRight, Eraser, X, Palette } from 'lucide-react'
+import { BarChart2, Bell, Users, MessageSquare, ChevronRight, ClipboardList, EyeOff, ChevronLeft, FlaskConical, Megaphone, LayoutGrid, ArrowLeftRight, Eraser, X, Palette } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { NotificationBadge } from '@/components/ui/notification-badge'
@@ -12,7 +12,6 @@ import { NotificationDialog } from './notification-dialog'
 import { NotificationDebugDialog } from './notification-debug-dialog'
 import { FeedbackList } from './feedback-list'
 import { UserManagementDialog } from './user-management-dialog'
-import { ImpersonateDialog } from './impersonate-dialog'
 import { ChangelogManagerDialog } from './changelog-manager-dialog'
 import { SquadreDialog } from './squadre-dialog'
 import { ShiftDialog } from './shift-dialog'
@@ -30,7 +29,6 @@ export function AdminPanel() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackUnread, setFeedbackUnread] = useState(0)
   const [userCount, setUserCount] = useState(0)
-  const [impersonateOpen, setImpersonateOpen] = useState(false)
   const [changelogOpen, setChangelogOpen] = useState(false)
   const [squadreOpen, setSquadreOpen] = useState(false)
   const [shiftOpen, setShiftOpen] = useState(false)
@@ -164,12 +162,6 @@ export function AdminPanel() {
           onClick={() => setCleanupOpen(true)}
         />
         <PanelButton
-          icon={<Eye size={15} />}
-          label="Vedi come"
-          description="Accedi alla dashboard dal punto di vista di un collega"
-          onClick={() => setImpersonateOpen(true)}
-        />
-        <PanelButton
           icon={<BarChart2 size={15} />}
           label="Statistiche"
           description="Accessi, turni pubblicati, interessi per utente"
@@ -281,7 +273,6 @@ export function AdminPanel() {
       <NotificationDebugDialog open={notifTestOpen} onClose={() => setNotifTestOpen(false)} />
       <UserManagementDialog open={usersOpen} onClose={() => setUsersOpen(false)} />
       <FeedbackList open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-      <ImpersonateDialog open={impersonateOpen} onClose={() => setImpersonateOpen(false)} />
       <ChangelogManagerDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       <SquadreDialog open={squadreOpen} onClose={() => setSquadreOpen(false)} />
       <ShiftDialog open={shiftOpen} onClose={() => setShiftOpen(false)} />

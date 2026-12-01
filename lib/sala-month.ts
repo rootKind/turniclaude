@@ -296,7 +296,7 @@ export interface YellowEntry {
 }
 
 /** true se il token è un'assenza di congedo (A, AG/AG7, F/ferie, F.E., VS). */
-export function isLeaveToken(token: string): boolean {
+function isLeaveToken(token: string): boolean {
   const t = (token ?? '').trim()
   if (!t) return false
   if (/^AG\d+$/i.test(t)) return true
@@ -322,7 +322,7 @@ function yellowShowsCode(real: string): boolean {
  * teorico pre-stampato) nel suo ruolo. Ritorna null se i codici NON sono
  * compatibili con un congedo (giallo spurio: es. festività già gialle).
  */
-export function classifyYellowCell(
+function classifyYellowCell(
   real: string,
   teo: string,
 ): { role: 'richiedente' | 'sostituto' } | null {
@@ -576,6 +576,6 @@ function postiMancanti(
 }
 
 /** Confronto di codici turno indipendente da maiuscole (SpCA = spca = SPCA). */
-export function normCodeEq(a: string, b: string): boolean {
+function normCodeEq(a: string, b: string): boolean {
   return (a ?? '').trim().toUpperCase() === (b ?? '').trim().toUpperCase()
 }

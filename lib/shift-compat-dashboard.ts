@@ -39,7 +39,7 @@ export interface ShiftForCompat {
 }
 
 export interface CompatContext<T extends ShiftForCompat = ShiftForCompat> {
-  /** L'utente di cui si compone la pagina (impersonazione compresa). */
+  /** L'utente di cui si compone la pagina. */
   effectiveUserId: string
   myNome?: string | null
   myCognome?: string | null

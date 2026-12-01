@@ -572,7 +572,7 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
   /* TAP SU UN GIORNO DELLA GRIGLIA (richiesta 26/09/2026): si va in /turnisala
      sul giorno e sul turno P/M/N di quella card. L'URL è lo STESSO del salto
      dalla dashboard (`buildSalaFocusUrl`), quindi il contesto della pagina —
-     bypass del guard PWA, impersonazione — viaggia con la navigazione, e la
+     bypass del guard PWA — viaggia con la navigazione, e la
      board evidenzia la persona con lo stesso respiro di 3s.
      Si passa dal router (non da `<a>`): la card resta una cella della griglia,
      e la navigazione client non ricarica il mese. */

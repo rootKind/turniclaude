@@ -66,7 +66,7 @@ function isWorkToken(token: string): boolean {
  * resto (assenze, disponibilità, attività senza sezione) è rumore: compare solo
  * in alcuni giorni e non deve confermare né smentire il ciclo.
  */
-export function cycleKey(token: string): string {
+function cycleKey(token: string): string {
   const t = (token ?? '').trim()
   if (!t) return ''
   if (isShiftWorkCode(t)) {

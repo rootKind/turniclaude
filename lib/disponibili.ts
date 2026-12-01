@@ -48,7 +48,7 @@ function tokens(s: string): string[] {
  * dell'app (personNameMatches/matchesCognome) non coprono il caso full_name
  * completo ↔ full_name completo, che qui è la norma.
  */
-export function nomeCoincide(pdfName: string, riferimento: string): boolean {
+function nomeCoincide(pdfName: string, riferimento: string): boolean {
   const pdf = tokens(pdfName)
   const ref = tokens(riferimento)
   if (!pdf.length || !ref.length || pdf.length > ref.length) return false
