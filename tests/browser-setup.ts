@@ -35,13 +35,27 @@ export async function preparaBrowser(context: BrowserContext): Promise<void> {
   if (pronti.has(context)) return
   pronti.add(context)
 
-  await context.addInitScript(() => {
+  // Realtime spento nei test, con una via per riaccenderlo: `E2E_KEEP_REALTIME=1`
+  // serve a chi vuole provare proprio il comportamento spinto dal database
+  // (e a dimostrare, in caso di dubbio, che una spec non dipende da realtime).
+  const spegniRealtime = process.env.E2E_KEEP_REALTIME !== '1'
+
+  await context.addInitScript((spegni: boolean) => {
     try {
       localStorage.setItem('push-reminder-dismissed', String(Date.now()))
+      // REALTIME SPENTO (13/10/2026): l'app legge questa chiave in
+      //    `realtimeSpentoNeiTest` (lib/supabase/client.ts) e non si iscrive ai
+      //    canali. Misurato con pg_stat_statements su dev: in un giro di 15 test
+      //    l'iscrizione a Realtime era la voce più grossa delle chiamate al
+      //    database (209 su 526, il 40%), più le 202 righe di
+      //    `realtime.subscription` cancellate alla chiusura — righe di log che
+      //    nessuno spec guarda (nessun test verifica l'invalidazione realtime;
+      //    l'unica che ne parla la tratta come rumore da cui difendersi).
+      if (spegni) localStorage.setItem('e2e-no-realtime', '1')
     } catch {
       /* localStorage assente: il popup si mostrerà, il test lo tratterà come rumore */
     }
-  })
+  }, spegniRealtime)
 
   await context.route(
     url => url.pathname === '/api/changelog',

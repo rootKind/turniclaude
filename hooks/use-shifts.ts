@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { fetchShifts } from '@/lib/queries/shifts'
 import { makeCacheKey } from '@/lib/cache'
 import type { Shift } from '@/types/database'
@@ -28,6 +28,8 @@ export function useShifts(isSecondary: boolean, isDcoPlus = false) {
   const channelId = useRef(`shifts-realtime-${isSecondary}-${isDcoPlus}-${Math.random().toString(36).slice(2)}`)
 
   useEffect(() => {
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     const channel = supabase
       .channel(channelId.current)

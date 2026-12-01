@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { isAdmin, isManager } from '@/types/database'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { getMyVacationAssignment } from '@/lib/queries/vacations'
 import { VACATION_PERIOD_LABELS } from '@/lib/vacations'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -90,6 +90,8 @@ function VacanzeContent() {
   }, [highlightRequestIds, router, searchParams])
 
   useEffect(() => {
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     // min_year arriva da useAppSettings (cache-first): qui resta solo il
     // realtime per riallineare l'anno se l'admin cambia le impostazioni.

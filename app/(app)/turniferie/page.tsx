@@ -8,7 +8,7 @@ import { useCurrentUser } from '@/hooks/use-current-user'
 import { useDuplicateCognomi } from '@/hooks/use-users'
 import { formatDisplayName } from '@/lib/utils'
 import { isAdmin, isManager } from '@/types/database'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { getAllVacationAssignmentsWithUsers, getVacationYearOverrides, type VacationAssignmentWithUser } from '@/lib/queries/vacations'
 import { VACATION_PERIOD_LABELS, getEffectivePeriodForYear } from '@/lib/vacations'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -54,6 +54,8 @@ export default function TurniFeriePage() {
 
   useEffect(() => {
     localStorage.setItem('turni-last-page', '/turniferie')
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     // min_year arriva da useAppSettings (cache-first); realtime solo per
     // riallineare l'anno se l'admin cambia le impostazioni.

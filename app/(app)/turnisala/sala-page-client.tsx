@@ -9,7 +9,7 @@ function formatMonthShort(month: string): string {
 }
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, realtimeSpentoNeiTest } from '@/lib/supabase/client'
 import { upsertSalaLayout } from '@/lib/queries/sala-layout'
 import { getSalaSchedule } from '@/lib/queries/sala-schedule'
 import {
@@ -316,6 +316,8 @@ export function SalaPageClient() {
   // default: `old` contiene la PK `month`, che basta e avanza).
   useEffect(() => {
     if (!userId) return
+    // Nei test E2E non ci si iscrive: vedi realtimeSpentoNeiTest (lib/supabase/client).
+    if (realtimeSpentoNeiTest()) return
     const supabase = createClient()
     const channel = supabase
       .channel(`sala-schedule-realtime-${Math.random().toString(36).slice(2)}`)
