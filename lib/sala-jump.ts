@@ -70,7 +70,7 @@ export function rememberedEsito(key: string, now = Date.now()): EsitoSala | unde
   return e.esito
 }
 
-export function rememberEsito(key: string, esito: EsitoSala, now = Date.now()): void {
+function rememberEsito(key: string, esito: EsitoSala, now = Date.now()): void {
   remembered.set(key, { esito, at: now })
 }
 

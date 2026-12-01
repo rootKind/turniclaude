@@ -239,7 +239,7 @@ export function isSectionTurnToken(token: string | null | undefined): boolean {
 /**
  * Token del quale registrare la presenza senza sezione (per il raggruppamento).
  */
-export function isAltriPresentiToken(token: string): boolean {
+function isAltriPresentiToken(token: string): boolean {
   if (ABSENT_CODES.has(token)) return false
   // TUTOR con qualunque turno, incluse le guardie (GTUTOR — utente 22/09/2026;
   // G, GIAP, GRicTir, GRICTIR SENZA tutor restano invisibili).

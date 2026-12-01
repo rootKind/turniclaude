@@ -50,7 +50,7 @@ function labelOf(t: { nome: string | null; cognome: string | null }): string {
  * esplicita di id (selezionati nella UI). Non filtra per preferenze di
  * notifica: qui l'admin DECIDE esplicitamente chi riceve il messaggio.
  */
-export async function resolveAdminTargets(
+async function resolveAdminTargets(
   audience: 'all' | 'secondary' | 'primary' | 'custom',
   targetIds?: string[] | null,
 ): Promise<SendTarget[]> {
