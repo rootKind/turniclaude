@@ -59,13 +59,33 @@ export default async function proxy(request: NextRequest) {
   return response
 }
 
+/* DOVE GIRA IL MIDDLEWARE — elenco POSITIVO (13/10/2026).
+
+   Prima era «tutto tranne una lista di esclusioni»: il middleware veniva
+   invocato — e pagato su Vercel — anche su /, sul manifest, sulle icone e su
+   qualunque percorso inesistente, per poi uscire subito (il codice salta le
+   rotte pubbliche prima di toccare Supabase). Ora si elencano le rotte che
+   hanno davvero bisogno del controllo di sessione.
+
+   Il matcher di Next è analizzato STATICAMENTE alla build: non può essere una
+   variabile né una .map() dei prefissi qui sopra, e per questo le due liste
+   convivono. Che restino d'accordo lo verifica
+   `node scripts/verify-proxy-matcher.mjs`: legge PROTECTED_PREFIXES da questo
+   file e controlla che OGNI prefisso (e un suo sotto-percorso) passi dal
+   middleware, e che le rotte pubbliche no. Aggiungere una rotta protetta senza
+   toccare il matcher fa fallire quello script, invece di lasciare la pagina
+   senza controllo di sessione — è lo stesso inciampo del manifest: il
+   13/09/2026 /manifest.json era diventato /manifest.webmanifest e l'esclusione,
+   rimasta scritta sul vecchio nome, non agganciava più. */
 export const config = {
   matcher: [
-    // Run on all routes except API handlers, static assets, and public auth pages.
-    // ATTENZIONE al nome del manifest: app/manifest.ts è servito su
-    // /manifest.webmanifest, non su /manifest.json. Se il route cambia nome
-    // (o se ne aggiunge uno) va aggiunto QUI, altrimenti l'esclusione non
-    // aggancia e il manifest paga middleware e sessione a ogni fetch.
-    '/((?!api|_next/static|_next/image|favicon.ico|manifest.json|manifest.webmanifest|sw.js|icons|installa|login|reset-password|verify-otp|update-password|confirm-email|auth/confirm).*)',
+    '/dashboard/:path*',
+    '/turnisala/:path*',
+    '/turniferie/:path*',
+    '/vacanze/:path*',
+    '/tuoturno/:path*',
+    '/impostazioni/:path*',
+    '/notifiche/:path*',
+    '/admin/:path*',
   ],
 }
