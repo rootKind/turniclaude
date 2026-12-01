@@ -79,7 +79,7 @@ scripts/     strumenti riusabili; i one-off non si committano
 - Animazioni dei pannelli (`dialog.tsx` + `globals.css`): **solo `transform` e `opacity`** con
   `will-change` preventivo. `animate-in`/`slide-in-*` di tw-animate animano anche `filter` e
   riportano iframe e pannelli fuori dal compositor: misurato 1,1–4,5% di frame persi contro
-  0–0,4%. I banchi sono `mockups/fps-dialog.html` e `mockups/fps-scroll.html`.
+  0–0,4%. I banchi di misura sono stati rimossi il 02/12/2026: i numeri restano qui.
 - Dopo una modifica a `globals.css` il dev server può servire il CSS vecchio: `rm -rf .next`
   e riavvio. Misurare il CSS vecchio è il falso «bug» più frequente.
 - Espandere una card animando `height` costa ~33% di frame (misurato): preferire

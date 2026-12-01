@@ -1170,7 +1170,7 @@
    Prima il pannello usava `animate-in` + `slide-in-from-bottom` di tw-animate,
    il cui keyframe anima ANCHE `filter: blur(var(--tw-enter-blur,0))`: pannello e
    fondale finivano così su un layer con filtro, che non sta sul compositor.
-   Misurato sul banco `mockups/fps-dialog.html` (390×844 @3x, CPU rallentata 6×,
+   Misurato con un banco dedicato (390×844 @3x, CPU rallentata 6×, rimosso il 02/12/2026,
    15 aperture per variante, due giri): la tecnica precedente perde l'1,1–4,5%
    dei frame con un hitch da 33,4 ms a ogni apertura; questa perde 0–0,4%.
    Regola: qui si animano SOLO transform e opacity, e il layer è promosso con
