@@ -81,7 +81,6 @@ const AREE: Record<string, string> = {
   match: 'Match',
   chain: 'Catena',
   banner: 'Banner',
-  banner_impersonate: 'Banner «sto impersonando»',
   'my-period': 'Il mio periodo',
   'altri-pill': 'Chip «altre presenze»',
   vacation: 'Ferie',

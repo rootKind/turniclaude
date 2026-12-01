@@ -47,7 +47,7 @@ export function usePerMeGroups<T extends ShiftForCompat>(
     titoloMiei?: string
     /** false = niente compatibilità, solo possessivo (manager: «Solo compatibili»). */
     compatibilita?: boolean
-    /** Di chi valutare i turni (impersonazione: diverso dall'utente loggato). */
+    /** Di chi valutare i turni (di norma il profilo loggato). */
     utenteId?: string
   },
 ): Array<GruppoPerMe<T>> {
@@ -91,7 +91,7 @@ export function usePerMeGroups<T extends ShiftForCompat>(
       return solo.length ? [{ titolo, shifts: solo }] : []
     }
 
-    // NOME/COGNOME di chi valuta: dall'elenco utenti (l'impersonato non è il
+    // NOME/COGNOME di chi valuta: dall'elenco utenti (può non essere il
     // profilo loggato); ripiego sul profilo se l'elenco non l'ha.
     const me = users.find(u => u.id === uid) ?? (uid === profile?.id ? profile : undefined)
     const ctx: CompatContext<T> = {

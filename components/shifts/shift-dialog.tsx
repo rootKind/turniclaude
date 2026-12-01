@@ -35,14 +35,13 @@ interface Props {
   onClose: () => void
   isSecondary: boolean
   isDcoPlus?: boolean   // viewer DCO+ (match compatibili anche con i Noni)
-  impersonatingUserId?: string
 }
 
 const isIOS =
   typeof window !== 'undefined' &&
   /iPad|iPhone|iPod/.test(navigator.userAgent)
 
-export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, impersonatingUserId }: Props) {
+export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false }: Props) {
   const [selectedDate, setSelectedDate] = useState<Date>()
   const [offeredShift, setOfferedShift] = useState<ShiftType | null>(null)
   const [requestedShifts, setRequestedShifts] = useState<ShiftType[]>([])
@@ -71,7 +70,7 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
   const usersForNames = useAllUsersForNames()
   const appSettings = useAppSettings()
 
-  const effectiveUserId = impersonatingUserId ?? profile?.id ?? ''
+  const userId = profile?.id ?? ''
 
   useEffect(() => {
     if (open) {
@@ -86,7 +85,7 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
   // mese caricato si legge la riga reale della persona; per gli altri (fino a +3
   // mesi, come la navigazione del datepicker) si usa il teorico delle squadre.
   useEffect(() => {
-    if (!open || !effectiveUserId || codesLoaded) return
+    if (!open || !userId || codesLoaded) return
     let cancelled = false
     const today = parseISO(todayRome())
     const candidates: string[] = []
@@ -144,13 +143,13 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
       }
     })()
     return () => { cancelled = true }
-  }, [open, effectiveUserId, codesLoaded, profile, duplicateCognomi])
+  }, [open, userId, codesLoaded, profile, duplicateCognomi])
 
   const dayInfoFor = (date: Date) => dayShiftCodes.get(format(date, 'yyyy-MM-dd')) ?? null
 
   const occupiedDates = new Set(
     shifts
-      .filter(s => s.user_id === effectiveUserId)
+      .filter(s => s.user_id === userId)
       .map(s => s.shift_date)
   )
 
@@ -175,52 +174,33 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
     setIsSubmitting(true)
     try {
       const shiftDate = format(selectedDate!, 'yyyy-MM-dd')
-      let newShiftId: number | null = null
-      if (impersonatingUserId) {
-        const res = await fetch('/api/admin/shifts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            offered_shift: offeredShift,
-            shift_date: shiftDate,
-            requested_shifts: requestedShifts,
-            user_id: impersonatingUserId,
-          }),
-        })
-        if (!res.ok) throw new Error('Admin shift create failed')
-        const json = await res.json()
-        newShiftId = json.id ?? null
-      } else {
-        newShiftId = await createShift({
-          offered_shift: offeredShift!,
-          shift_date: shiftDate,
-          requested_shifts: requestedShifts,
-        })
-      }
+      const newShiftId = await createShift({
+        offered_shift: offeredShift!,
+        shift_date: shiftDate,
+        requested_shifts: requestedShifts,
+      })
       queryClient.invalidateQueries({ queryKey: SHIFTS_QUERY_KEY(isSecondary, isDcoPlus) })
-      if (!impersonatingUserId) {
-        // Fire-and-forget push notification
-        const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
-        fetch('/api/push/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'new_shift',
-            isSecondary,
-            actorName,
-            shiftId: newShiftId,
-            offeredShift,
-            requestedShifts,
-            shiftDate,
-          }),
-        }).catch(() => {})
-        // Track event
-        fetch('/api/events', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ event_type: 'new_shift' }),
-        }).catch(() => {})
-      }
+      // Fire-and-forget push notification
+      const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'new_shift',
+          isSecondary,
+          actorName,
+          shiftId: newShiftId,
+          offeredShift,
+          requestedShifts,
+          shiftDate,
+        }),
+      }).catch(() => {})
+      // Track event
+      fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type: 'new_shift' }),
+      }).catch(() => {})
       toast.success('Turno pubblicato')
       handleClose()
     } catch {
@@ -236,7 +216,7 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
       return
     }
     const dateStr = format(selectedDate, 'yyyy-MM-dd')
-    const matches = findCompatibleShifts(shifts, dateStr, offeredShift, requestedShifts, effectiveUserId)
+    const matches = findCompatibleShifts(shifts, dateStr, offeredShift, requestedShifts, userId)
     if (matches.length > 0) {
       setCompatibleMatches(matches)
       return
@@ -244,58 +224,47 @@ export function ShiftDialog({ open, onClose, isSecondary, isDcoPlus = false, imp
     // Verifica di POSSESSO: quel giorno ho davvero il turno che offro? Se no →
     // popup di conferma prima di pubblicare (la richiesta resta possibile: chi
     // accetta la prende dal PDF, dove la persona in quel turno non c'è).
-    if (!impersonatingUserId) {
-      setCompatLoading(true)
-      try {
-        const res = await fetch(`/api/shift-compat?date=${dateStr}&offered=${offeredShift}`)
-        if (res.ok) {
-          const json = await res.json() as { myShift: ShiftType | null; source: 'real' | 'theoretical' | 'none'; certain: boolean; ok: boolean }
-          // `=== false` e non `!json.ok`: se il contratto cambiasse (campo assente)
-          // NON si accusa nessuno — l'avviso falso è il difetto da non rifare.
-          if (json.ok === false) {
-            setOffertaCheck({ myShift: json.myShift, source: json.source })
-            return
-          }
+    setCompatLoading(true)
+    try {
+      const res = await fetch(`/api/shift-compat?date=${dateStr}&offered=${offeredShift}`)
+      if (res.ok) {
+        const json = await res.json() as { myShift: ShiftType | null; source: 'real' | 'theoretical' | 'none'; certain: boolean; ok: boolean }
+        // `=== false` e non `!json.ok`: se il contratto cambiasse (campo assente)
+        // NON si accusa nessuno — l'avviso falso è il difetto da non rifare.
+        if (json.ok === false) {
+          setOffertaCheck({ myShift: json.myShift, source: json.source })
+          return
         }
-      } catch {
-        /* verifica non disponibile: si pubblica senza popup, come prima */
-      } finally {
-        setCompatLoading(false)
       }
+    } catch {
+      /* verifica non disponibile: si pubblica senza popup, come prima */
+    } finally {
+      setCompatLoading(false)
     }
     await doPublish()
   }
 
   async function handleInterest(shift: Shift) {
-    const alreadyInterested = shift.shift_interested_users?.some(i => i.user_id === effectiveUserId) ?? false
+    const alreadyInterested = shift.shift_interested_users?.some(i => i.user_id === userId) ?? false
     if (alreadyInterested) {
       toast.success('Sei già interessato a questo turno')
       handleClose()
       return
     }
     try {
-      if (impersonatingUserId) {
-        const res = await fetch('/api/admin/interests', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shift_id: shift.id, user_id: effectiveUserId }),
-        })
-        if (!res.ok) throw new Error('Interest failed')
-      } else {
-        await toggleInterest(shift.id, effectiveUserId, false)
-        const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
-        fetch('/api/push/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'interest', shiftId: shift.id, actorName }),
-        }).catch(() => {})
-        // Track event
-        fetch('/api/events', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ event_type: 'interest', metadata: { shift_id: shift.id } }),
-        }).catch(() => {})
-      }
+      await toggleInterest(shift.id, userId, false)
+      const actorName = profile ? `${profile.cognome ?? ''} ${profile.nome ?? ''}`.trim() : 'Qualcuno'
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'interest', shiftId: shift.id, actorName }),
+      }).catch(() => {})
+      // Track event
+      fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type: 'interest', metadata: { shift_id: shift.id } }),
+      }).catch(() => {})
       queryClient.invalidateQueries({ queryKey: SHIFTS_QUERY_KEY(isSecondary, isDcoPlus) })
       toast.success('Interesse registrato')
       handleClose()

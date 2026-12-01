@@ -234,7 +234,7 @@ scripts/     strumenti riusabili; i one-off non si committano
   variabile, fa provare in anteprima locale e prepara la richiesta; la modifica si fa nel codice.
 - **Tema a 2 colori:** scuro = bianco/nero puro; chiaro = negativo (nero + celeste lieve).
   Colorate solo le pill semantiche: fasce M/P/N, stagioni ferie P1–P6, pannelli match/chain,
-  badge DCO/NONI, impersonazione, «conferma» manager. Il resto del chrome è neutro.
+  badge DCO/NONI, «conferma» manager. Il resto del chrome è neutro.
   **Parità WCAG AA (≥ 4.5:1) in entrambi i temi**: la scelta del tema è solo estetica.
   Elevazione scura = card più chiara della pagina (mai superfici nere pure); si inverte solo il
   rapporto titolo↔corpo.

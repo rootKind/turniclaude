@@ -113,9 +113,6 @@
   --picker-sel-border: #b8c8dc;
   --picker-sel-text: #1e293b;
 
-  /* Impersonation banner — inverso (nero in chiaro, bianco in scuro) */
-  --banner-impersonate-bg: #1c1c1c;
-  --banner-impersonate-text: #ffffff;
 
   /* Match panel — neutro (2 colori) */
   --match-panel-bg: rgba(15,23,42,0.04);
@@ -308,9 +305,6 @@
   --picker-sel-border: #5a5a5a;
   --picker-sel-text: #ffffff;
 
-  /* Impersonation banner — dark (inverso: bianco) */
-  --banner-impersonate-bg: #ffffff;
-  --banner-impersonate-text: #0a0a0a;
 
   /* Match panel — dark (neutro) */
   --match-panel-bg: rgba(255,255,255,0.06);
@@ -778,7 +772,6 @@
   }
 
   /* ── Hardcoded-color replacements ────────────────────────────── */
-  .banner-impersonate { background: var(--banner-impersonate-bg); color: var(--banner-impersonate-text); }
 
   .panel-match { background: var(--match-panel-bg); border-color: var(--match-panel-border); }
   .panel-chain { background: var(--chain-panel-bg); border-color: var(--chain-panel-border); }
