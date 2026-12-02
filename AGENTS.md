@@ -354,7 +354,8 @@ scripts/     strumenti riusabili; i one-off non si committano
   `node scripts/verify-proxy-matcher.mjs`; (4) pacchetti, CSS globale o import toccati →
   `pnpm build`; (5) UI e animazioni non viste in locale: dichiararlo, non dire «funziona»;
   (6) prima di un push, o dopo una pulizia che tocca più pagine: `npx playwright test
-  tests/fumo.spec.ts` (sei pagine, titolo + nessuno scroll orizzontale, nessun click) — **non** a
+  tests/fumo.spec.ts` (sei pagine: rotta, contenuto visibile, nessuno scroll orizzontale,
+  nessun click) — **non** a
   ogni modifica.
 - **Dev e produzione condividono gli id di `shift_types`, `shift_team_members` e
   `shift_cycle_templates`, NON quelli di Rilievo A–D** (id casuali): il `team_id` si confronta e
