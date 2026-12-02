@@ -257,9 +257,6 @@ export function CalendarSheet({ open, onClose }: Props) {
                     )
                   })}
                 </div>
-                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  Le giornate di corso entrano sempre, 08:30–17:06.
-                </p>
               </div>
 
               <div>
@@ -305,9 +302,6 @@ export function CalendarSheet({ open, onClose }: Props) {
                     )
                   })}
                 </div>
-                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  «—» = nessuna sveglia. Scorri la rotella (o tocca un numero) per l’anticipo di quel turno.
-                </p>
               </div>
 
               {showSave && (
@@ -378,9 +372,9 @@ export function CalendarSheet({ open, onClose }: Props) {
                     <section className="rounded-xl border border-border/60 p-3">
                       <p className="mb-1 text-sm font-semibold">Google Calendar</p>
                       <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
-                        Un tocco: si apre Google Calendar e ti chiede di aggiungere il calendario. Poi si aggiorna da
-                        solo (ogni 12–24 h). Le <strong>sveglie no</strong>: Google le ignora nei calendari aggiunti
-                        così.
+                        Con questo tasto aggiungi il tuo turno a Google Calendar. Si aggiornerà automaticamente con i dati del pdf
+                        (ogni 12–24 h) ma <strong>non contiene le sveglie</strong>:
+                        per quelle, dovrai scaricare il file sotto.
                       </p>
                       <a
                         href={googleAddUrl}
@@ -391,10 +385,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                         <CalendarPlus size={16} /> Aggiungi a Google Calendar
                       </a>
                       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-                        Se si apre l&apos;app e non succede nulla, apri lo stesso link nel browser. Vuoi anche la{' '}
-                        <strong>sveglia</strong>? L&apos;app Google Calendar su Android <strong>non importa</strong> i
-                        file .ics: scarica il file e aprilo con l&apos;app calendario del telefono (Samsung, Xiaomi…),
-                        oppure importalo dal sito di Google Calendar con «Sito desktop» attivo.
+                        Con il file .ics avrai le sveglie configurate nel calendario, ma i turni reali del PDF non si aggiornano da soli: dovrai scaricare un nuovo file ogni volta che il pdf cambia.
                       </p>
                       <a
                         href={downloadUrl}
