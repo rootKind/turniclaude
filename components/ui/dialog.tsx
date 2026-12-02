@@ -110,10 +110,15 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  // `mb-3`: i pannelli che salgono dal basso non hanno gap tra i figli, quindi
+  // il titolo restava incollato al primo blocco del corpo (segnalazione
+  // 03/12/2026: «Aggiungi a Calendar» e «Confronta i turni»). Il margine sta QUI
+  // e non su ogni singolo pannello: vale per tutti quelli che salgono dal basso,
+  // senza doverlo ricordare ogni volta.
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("mb-3 flex flex-col gap-2", className)}
       {...props}
     />
   )

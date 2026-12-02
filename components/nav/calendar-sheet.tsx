@@ -153,14 +153,14 @@ export function CalendarSheet({ open, onClose }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={value => !value && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-sm overflow-hidden">
+      <DialogContent className="max-h-[85dvh] max-w-sm overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarPlus size={18} /> Aggiungi a Calendar
           </DialogTitle>
         </DialogHeader>
 
-        <div className="-mx-4 -mb-4 max-h-[70vh] overflow-y-auto px-4 pb-4">
+        <div className="-mx-4 -mb-4 max-h-[70dvh] overflow-y-auto px-4 pb-4">
           {!feed ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               {failed ? 'Calendario non disponibile: riprova più tardi.' : 'Preparazione del calendario…'}

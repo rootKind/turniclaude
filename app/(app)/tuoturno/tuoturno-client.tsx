@@ -1131,7 +1131,10 @@ export function TuoTurnoClient({ currentUserId, profile, users, uploadedMonths, 
       {/* Selettore multiplo: confronto fra più dipendenti */}
       <Dialog open={compareOpen} onOpenChange={v => !v && setCompareOpen(false)}>
         {/* Come il selettore qui sopra: niente tastiera che si apre da sola. */}
-        <DialogContent initialFocus={false} className="max-w-sm max-h-[80vh] flex flex-col overflow-hidden">
+        {/* `gap-2` + `dvh`: titolo, ricerca e lista respirano (erano incollati) e
+            il pannello si accorcia con la tastiera aperta — vedi `interactiveWidget`
+            in app/layout.tsx. */}
+        <DialogContent initialFocus={false} className="max-w-sm max-h-[80dvh] flex flex-col gap-2 overflow-hidden">
           <DialogHeader><DialogTitle>Confronta i turni</DialogTitle></DialogHeader>
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
