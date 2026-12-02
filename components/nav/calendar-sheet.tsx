@@ -29,7 +29,7 @@ interface FeedRow {
   token: string
   alarm_minutes: number
   shifts: string[]
-  show_rest: boolean
+  alarm_shifts: string[]
   show_course: boolean
 }
 
@@ -87,7 +87,7 @@ export function CalendarSheet({ open, onClose }: Props) {
       .update({
         alarm_minutes: merged.alarm_minutes,
         shifts: merged.shifts,
-        show_rest: merged.show_rest,
+        alarm_shifts: merged.alarm_shifts,
         show_course: merged.show_course,
         updated_at: new Date().toISOString(),
       })
@@ -112,6 +112,7 @@ export function CalendarSheet({ open, onClose }: Props) {
   const webcalUrl = feedUrl.replace(/^https?:\/\//, 'webcal://')
   const downloadUrl = feed ? `${feedUrl}?download=1` : ''
   const shifts = (feed?.shifts ?? DEFAULT_CALENDAR_SETTINGS.shifts) as string[]
+  const alarmShifts = (feed?.alarm_shifts ?? DEFAULT_CALENDAR_SETTINGS.alarmShifts) as string[]
   const alarm = feed?.alarm_minutes ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes
 
   function toggleShift(key: ShiftKey) {
@@ -120,7 +121,21 @@ export function CalendarSheet({ open, onClose }: Props) {
     const next = has ? shifts.filter(k => k !== key) : [...shifts, key]
     // Almeno un turno: un calendario vuoto non è una scelta, è un errore.
     if (next.length === 0) return
-    void patch({ shifts: SHIFT_KEYS.filter(k => next.includes(k)) })
+    const ordinati = SHIFT_KEYS.filter(k => next.includes(k))
+    // Togliere un turno dall'importazione toglie anche la sua sveglia: non può
+    // suonare un turno che non è in agenda.
+    void patch({
+      shifts: ordinati,
+      alarm_shifts: SHIFT_KEYS.filter(k => alarmShifts.includes(k) && ordinati.includes(k)),
+    })
+  }
+
+  function toggleAlarmShift(key: ShiftKey) {
+    if (!feed) return
+    const next = alarmShifts.includes(key)
+      ? alarmShifts.filter(k => k !== key)
+      : [...alarmShifts, key]
+    void patch({ alarm_shifts: SHIFT_KEYS.filter(k => next.includes(k)) })
   }
 
   async function copyLink() {
@@ -154,34 +169,14 @@ export function CalendarSheet({ open, onClose }: Props) {
             <div className="flex flex-col gap-4">
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Turni da mettere in agenda
+                  Turni da importare
                 </p>
-                <div className="grid grid-cols-3 gap-1">
-                  {SHIFT_KEYS.map(key => {
-                    const active = shifts.includes(key)
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => toggleShift(key)}
-                        aria-pressed={active}
-                        className={cn(
-                          'min-h-11 rounded-xl border px-2 text-sm font-medium transition-colors',
-                          active
-                            ? 'border-primary bg-primary/10 text-foreground'
-                            : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {SHIFT_LABEL[key]}
-                      </button>
-                    )
-                  })}
-                </div>
+                <ShiftChips keys={SHIFT_KEYS} selected={shifts} onToggle={toggleShift} />
               </div>
 
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Sveglia
+                  Sveglia · quanto prima
                 </p>
                 <div className="grid grid-cols-5 gap-1">
                   {ALARM_CHOICES.map(value => (
@@ -201,28 +196,31 @@ export function CalendarSheet({ open, onClose }: Props) {
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Sveglia solo su
+                </p>
+                <ShiftChips
+                  keys={SHIFT_KEYS.filter(key => shifts.includes(key))}
+                  selected={alarmShifts}
+                  onToggle={toggleAlarmShift}
+                  disabled={alarm === 0}
+                />
                 <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
                   {alarm === 0
-                    ? 'Nessuna sveglia: i turni entrano in agenda senza avviso.'
-                    : `Avviso ${alarm} minuti prima dell'inizio, solo per i turni scelti qui sopra.`}
+                    ? 'Anticipo «No»: nessuna sveglia, i turni entrano in agenda e basta.'
+                    : alarmShifts.length === 0
+                      ? 'Nessun turno scelto: il calendario è completo ma non suona niente.'
+                      : `Avviso ${alarm} minuti prima, solo sui turni evidenziati qui sopra.`}
                   {saving ? ' Salvataggio…' : ''}
                 </p>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <ToggleRow
-                  label="Riposi (RC / RI / RM)"
-                  hint="Giornata intera, senza sveglia"
-                  checked={feed.show_rest}
-                  onChange={value => void patch({ show_rest: value })}
-                />
-                <ToggleRow
-                  label="Giornate di corso"
-                  hint="Corsi e webinar (Sp*, SPW): giornata intera"
-                  checked={feed.show_course}
-                  onChange={value => void patch({ show_course: value })}
-                />
-              </div>
+              <ToggleRow
+                label="Giornate di corso"
+                hint="Corsi e webinar (Sp*, SPW): 08:30–17:06, senza sveglia"
+                checked={feed.show_course}
+                onChange={value => void patch({ show_course: value })}
+              />
 
               {platform === 'ios' && (
                 <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
@@ -335,7 +333,7 @@ async function loadFeed(): Promise<FeedRow | null> {
   const userId = auth.user?.id
   if (!userId) return null
 
-  const columns = 'user_id, token, alarm_minutes, shifts, show_rest, show_course'
+  const columns = 'user_id, token, alarm_minutes, shifts, alarm_shifts, show_course'
   const { data } = await supabase
     .from('user_calendar_feeds')
     .select(columns)
@@ -349,6 +347,44 @@ async function loadFeed(): Promise<FeedRow | null> {
     .select(columns)
     .maybeSingle()
   return (created as FeedRow | null) ?? null
+}
+
+/** Fila di turni selezionabili: la usano sia l'importazione sia la sveglia. */
+function ShiftChips({
+  keys,
+  selected,
+  onToggle,
+  disabled = false,
+}: {
+  keys: ShiftKey[]
+  selected: string[]
+  onToggle: (key: ShiftKey) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      {keys.map(key => {
+        const active = selected.includes(key)
+        return (
+          <button
+            key={key}
+            type="button"
+            disabled={disabled}
+            onClick={() => onToggle(key)}
+            aria-pressed={active}
+            className={cn(
+              'min-h-11 rounded-xl border px-2 text-sm font-medium transition-colors disabled:opacity-40',
+              active
+                ? 'border-primary bg-primary/10 text-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {SHIFT_LABEL[key]}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function ToggleRow({

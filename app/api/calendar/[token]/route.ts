@@ -57,7 +57,7 @@ export async function GET(
 
   const { data: feed } = await supabase
     .from('user_calendar_feeds')
-    .select('user_id, alarm_minutes, shifts, show_rest, show_course')
+    .select('user_id, alarm_minutes, shifts, alarm_shifts, show_course')
     .eq('token', token)
     .maybeSingle()
   if (!feed) return notFound()
@@ -94,10 +94,14 @@ export async function GET(
 
   const theoreticalSource = buildPersonTheoretical(months, profile, duplicateCognomi, bareOwners)
 
+  const turni = (value: unknown): ShiftKey[] =>
+    ((value ?? []) as string[]).filter((key): key is ShiftKey => (SHIFT_KEYS as string[]).includes(key))
+  const imported = turni(feed.shifts)
   const settings = {
     alarmMinutes: Math.min(1440, Math.max(0, Number(feed.alarm_minutes ?? 0))),
-    shifts: ((feed.shifts ?? []) as string[]).filter((key): key is ShiftKey => (SHIFT_KEYS as string[]).includes(key)),
-    showRest: feed.show_rest === true,
+    shifts: imported,
+    // La sveglia non può suonare su un turno che non è in agenda.
+    alarmShifts: turni(feed.alarm_shifts).filter(key => imported.includes(key)),
     showCourse: feed.show_course === true,
   }
 
