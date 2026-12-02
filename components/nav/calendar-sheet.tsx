@@ -46,8 +46,10 @@ const COLUMNS = 'user_id, token, shifts, alarm_m, alarm_p, alarm_n'
 
 /** Minuti selezionabili dalla rotella: 1–60. */
 const MINUTES = Array.from({ length: 60 }, (_, index) => index + 1)
-/** Larghezza di una cella della rotella, in px (coerente con `w-14`). */
-const CELL = 56
+/** Altezza di una cella della rotella, in px (coerente con `h-8`). */
+const CELL = 32
+/** Sigla di colonna: tre nomi interi su 360 px non ci stanno. */
+const SHORT_LABEL: Record<ShiftKey, string> = { M: 'MAT', P: 'POM', N: 'NOT' }
 /** Anticipo messo quando si spunta una casella ancora a zero. */
 const DEFAULT_LEAD = 30
 
@@ -212,7 +214,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Sveglia
                 </p>
-                <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {SHIFT_KEYS.map(key => {
                     const imported = shifts.includes(key)
                     const minutes = alarmByShift[key]
@@ -220,21 +222,21 @@ export function CalendarSheet({ open, onClose }: Props) {
                       <div
                         key={key}
                         className={cn(
-                          'flex min-h-14 items-center gap-2 rounded-xl border px-3 transition-colors',
+                          'flex flex-col items-center gap-1 rounded-xl border p-1.5 transition-colors',
                           minutes > 0 ? 'border-primary bg-primary/5' : 'border-border',
                           !imported && 'opacity-40',
                         )}
                       >
-                        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+                        <label className="flex w-full items-center justify-center gap-1 text-[11px] font-semibold">
                           <input
                             type="checkbox"
                             checked={minutes > 0}
                             disabled={!imported}
                             onChange={event => setAlarm(key, event.target.checked ? DEFAULT_LEAD : 0)}
                             aria-label={`Sveglia per ${SHIFT_LABEL[key]}`}
-                            className="size-5 shrink-0 accent-[var(--primary)]"
+                            className="size-4 shrink-0 accent-[var(--primary)]"
                           />
-                          <span className="truncate">{SHIFT_LABEL[key]}</span>
+                          <span aria-hidden="true">{SHORT_LABEL[key]}</span>
                         </label>
                         <MinuteWheel
                           value={minutes}
@@ -247,7 +249,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                   })}
                 </div>
                 <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  {saving ? 'Salvataggio…' : 'Scorri la rotella (o tocca un numero) per l’anticipo di quel turno.'}
+                  {saving ? 'Salvataggio…' : 'Scorri le rotelle (o tocca un numero) per l’anticipo di ogni turno.'}
                 </p>
               </div>
 
@@ -375,12 +377,13 @@ export function CalendarSheet({ open, onClose }: Props) {
 }
 
 /**
- * La «rotella» dei minuti: 1–60 in una fila che si scorre di lato, con lo snap
- * a una cella. Si può scorrere (l'anticipo si ferma quando ci si ferma) oppure
- * toccare il numero voluto.
+ * La «rotella» dei minuti: 1–60 in colonna, tre celle visibili, il valore
+ * scelto in quella di mezzo. Si scorre col dito (l'anticipo si salva quando ci
+ * si ferma) oppure si tocca il numero.
  *
- * Orizzontale e non verticale di proposito: il pannello scorre già in
- * verticale, una rotella verticale gli ruberebbe il gesto.
+ * Verticale dentro un pannello che scorre in verticale: il gesto lo prende la
+ * rotella perché è l'elemento scorrevole più interno, e `overscroll-contain`
+ * impedisce che, arrivata in fondo, si porti dietro il pannello.
  */
 function MinuteWheel({
   value,
@@ -398,10 +401,10 @@ function MinuteWheel({
 
   // Posiziona la rotella sul valore corrente (solo DOM, nessuno stato).
   // Il tappo iniziale vale una cella, quindi il valore `value` sta al centro
-  // con `scrollLeft = (value − 1) × CELL`.
+  // con `scrollTop = (value − 1) × CELL`.
   useEffect(() => {
     const el = ref.current
-    if (el) el.scrollLeft = Math.max(0, (value - 1) * CELL)
+    if (el) el.scrollTop = Math.max(0, (value - 1) * CELL)
   }, [value, disabled])
 
   // Il timer non deve sopravvivere al pannello: altrimenti salva dopo la chiusura.
@@ -410,49 +413,60 @@ function MinuteWheel({
   function handleScroll() {
     const el = ref.current
     if (!el || disabled) return
-    const next = Math.min(60, Math.max(1, Math.round(el.scrollLeft / CELL) + 1))
+    const next = Math.min(60, Math.max(1, Math.round(el.scrollTop / CELL) + 1))
     if (next === value) return
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => onChange(next), 450)
   }
 
   return (
-    <div
-      ref={ref}
-      onScroll={handleScroll}
-      role="group"
-      aria-label={`Minuti prima per ${label}`}
-      className={cn(
-        // TRE celle visibili: il valore scelto sta in mezzo, i vicini ai lati.
-        'flex w-[10.5rem] shrink-0 snap-x snap-mandatory overflow-x-auto',
-        // La barra di scorrimento coprirebbe i numeri: la si toglie (resta
-        // scorrevole con il dito e con la rotella del mouse).
-        '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-        disabled && 'pointer-events-none opacity-50',
-      )}
-    >
-      {/* Tappi: senza, il primo e l'ultimo minuto non potrebbero mai stare al
-          centro e la rotella sembrerebbe sempre «sfalsata». */}
-      <span aria-hidden="true" className="w-14 shrink-0 snap-center" />
-      {MINUTES.map(minutes => (
-        <button
-          key={minutes}
-          type="button"
-          tabIndex={minutes === value ? 0 : -1}
-          onClick={() => {
-            if (timer.current) clearTimeout(timer.current)
-            onChange(minutes)
-          }}
-          aria-pressed={minutes === value}
-          className={cn(
-            'w-14 shrink-0 snap-center py-2 text-center text-sm tabular-nums transition-colors',
-            minutes === value ? 'font-bold text-foreground' : 'text-muted-foreground/70',
-          )}
-        >
-          {minutes}′
-        </button>
-      ))}
-      <span aria-hidden="true" className="w-14 shrink-0 snap-center" />
+    <div className="relative w-full">
+      <div
+        ref={ref}
+        onScroll={handleScroll}
+        role="group"
+        aria-label={`Minuti prima per ${label}`}
+        className={cn(
+          // TRE celle visibili (h-24 = 3 × h-8): il valore scelto sta in mezzo.
+          'h-24 w-full snap-y snap-mandatory overflow-y-auto overscroll-contain',
+          // La barra di scorrimento coprirebbe i numeri: la si toglie (resta
+          // scorrevole col dito e con la rotella del mouse).
+          '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          disabled && 'pointer-events-none opacity-50',
+        )}
+      >
+        {/* Tappi: senza, il primo e l'ultimo minuto non potrebbero mai stare al
+            centro e la rotella sembrerebbe sempre «sfalsata». */}
+        <span aria-hidden="true" className="block h-8" />
+        {MINUTES.map(minutes => (
+          <button
+            key={minutes}
+            type="button"
+            tabIndex={minutes === value ? 0 : -1}
+            onClick={() => {
+              if (timer.current) clearTimeout(timer.current)
+              onChange(minutes)
+            }}
+            aria-pressed={minutes === value}
+            className={cn(
+              'flex h-8 w-full snap-center items-center justify-center text-sm tabular-nums transition-colors',
+              minutes === value ? 'font-bold text-foreground' : 'text-muted-foreground/70',
+            )}
+          >
+            {minutes}′
+          </button>
+        ))}
+        <span aria-hidden="true" className="block h-8" />
+      </div>
+      {/* La banda della cella centrale: è quello che rende leggibile la rotella
+          (qual è il numero scelto) senza doverlo spiegare. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-0 top-1/2 h-8 -translate-y-1/2 rounded-md border',
+          disabled ? 'border-border/60' : 'border-primary/50',
+        )}
+      />
     </div>
   )
 }
