@@ -15,11 +15,20 @@
 //    (~1 h, configurabile) e — a differenza di Google — tiene gli avvisi
 //    scritti nell'evento (VALARM). Quindi su iPhone la sveglia arriva.
 //  - GOOGLE: gli abbonamenti «da URL» IGNORANO gli avvisi e si aggiornano ogni
-//    12–24 h, e dalle app Android/iOS non si possono nemmeno aggiungere (solo
-//    dal sito). Il pulsante usa il parametro `cid`, che apre Google Calendar
-//    con la richiesta di aggiungere QUEL calendario: un tocco, niente link da
-//    incollare. Il file .ics resta per le sveglie, che su Android passano
-//    dall'app calendario del telefono (Google Calendar non importa .ics).
+//    12–24 h. Il pulsante usa il parametro `cid`, che apre Google Calendar con
+//    la richiesta di aggiungere QUEL calendario: un tocco, niente link da
+//    incollare. Funziona da browser: l'app Calendar per Android non sa
+//    aggiungere un calendario da URL (Google: «devi usare un computer»), quindi
+//    sul telefono il `cid` si limita ad aprire l'app e non conclude nulla.
+//
+// ANDROID: SOLO IL FILE (04/12/2026). Su Android spariscono abbonamento e
+// sveglie, restano i turni da mettere nel file e — sotto, chiuso — «Link e
+// revoca»: la procedura giusta (da Google Calendar sul computer, «Da URL») la
+// conosce chi la cerca, e noi non la spieghiamo: il link c'è, il resto è suo.
+// L'abbonamento col pulsante `cid` invece non si può proprio aggiungere
+// dall'app, e le sveglie le suona l'app calendario del telefono su un file
+// IMPORTATO — cioè su copie. Apple e desktop non cambiano: là `webcal://` si
+// abbona e tiene i VALARM.
 //
 // SVELLIA PER TURNO: una colonna per MAT/POM/NOT con la casella in testa e la
 // rotella dei minuti (1–60, oppure «—» = spenta). Corsi sempre dentro, riposi
@@ -92,6 +101,8 @@ export function CalendarSheet({ open, onClose }: Props) {
   // ai pulsanti. Sempre chiuso a ogni apertura del pannello.
   const [linkOpen, setLinkOpen] = useState(false)
   const platform = useMemo<Platform>(() => (open ? detectPlatform() : 'desktop'), [open])
+  // Su Android il pannello è un'altra cosa: turni + file, nient'altro.
+  const isAndroid = platform === 'android'
   const [targetChoice, setTargetChoice] = useState<'google' | 'apple' | null>(null)
   const target = targetChoice ?? (platform === 'ios' ? 'apple' : 'google')
 
@@ -234,7 +245,7 @@ export function CalendarSheet({ open, onClose }: Props) {
             <div className="flex flex-col gap-4">
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  1 · Turni da importare
+                  {isAndroid ? 'Turni da importare' : '1 · Turni da importare'}
                 </p>
                 <div className="grid grid-cols-3 gap-1">
                   {SHIFT_KEYS.map(key => {
@@ -259,6 +270,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                 </div>
               </div>
 
+              {!isAndroid && (
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   2 · Sveglia
@@ -303,6 +315,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                   })}
                 </div>
               </div>
+              )}
 
               {showSave && (
                 <div className="flex flex-col gap-1">
@@ -368,7 +381,24 @@ export function CalendarSheet({ open, onClose }: Props) {
                     </section>
                   )}
 
-                  {showGoogle && (
+                  {isAndroid && (
+                    <section className="rounded-xl border border-border/60 p-3">
+                      <p className="mb-1 text-sm font-semibold">File .ics</p>
+                      <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
+                        Scarica il file e aprilo: l&apos;app calendario del telefono ti propone i turni da
+                        aggiungere. Non si aggiorna da solo: riscaricalo quando il PDF cambia.
+                      </p>
+                      <a
+                        href={downloadUrl}
+                        download
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                      >
+                        <CalendarPlus size={16} /> Scarica il file .ics
+                      </a>
+                    </section>
+                  )}
+
+                  {showGoogle && !isAndroid && (
                     <section className="rounded-xl border border-border/60 p-3">
                       <p className="mb-1 text-sm font-semibold">Google Calendar</p>
                       <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
@@ -415,8 +445,8 @@ export function CalendarSheet({ open, onClose }: Props) {
                     {linkOpen && (
                       <div id="calendar-link-drawer" className="border-t border-border/60 px-3 pb-3 pt-2">
                         <p className="mb-1.5 text-[11px] leading-snug text-muted-foreground">
-                          Serve per i calendari terzi (Outlook, Thunderbird, Samsung) o se Google non apre il
-                          calendario col pulsante qui sopra. È un segreto: chi ha questo link vede i tuoi turni.
+                          Serve per i calendari terzi (Outlook, Thunderbird, Samsung) o per aggiungere
+                          l&apos;abbonamento a mano da Google Calendar. È un segreto: chi ha questo link vede i tuoi turni.
                         </p>
                         <div className="flex items-center gap-1.5">
                           <input

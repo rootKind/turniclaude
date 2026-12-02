@@ -27,8 +27,12 @@ export const dynamic = 'force-dynamic'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Quanti mesi in avanti: Google non mostra oltre ~6 mesi di un abbonamento. */
-const MONTHS_AHEAD = 7
+/**
+ * Quanti mesi in avanti, sempre arrotondati alla FINE DELL'ANNO (vedi `last`):
+ * due anni di turni in agenda, ~530 eventi e ~150 KB, un quinto dell'1 MB che
+ * Google accetta su un file. Oltre è previsione del ciclo, non PDF.
+ */
+const MONTHS_AHEAD = 24
 /** Un mese indietro, per ritrovare i turni appena passati. */
 const MONTHS_BEHIND = 1
 
@@ -111,7 +115,12 @@ export async function GET(
   const days: DayToken[] = []
   const today = new Date()
   const cursor = new Date(today.getFullYear(), today.getMonth() - MONTHS_BEHIND, 1)
-  const last = new Date(today.getFullYear(), today.getMonth() + MONTHS_AHEAD, 1)
+  // Arrotondamento a fine anno: oggi +24 mesi cade il 02/12/2028, e la finestra
+  // arriva al 31/12/2028. Il taglio è uno solo per tutti e non cade a metà
+  // stagione, così chi apre il pannello a gennaio e chi a dicembre vedono la
+  // stessa fine (e lo stesso ETag per le parti in comune).
+  const horizon = new Date(today.getFullYear(), today.getMonth() + MONTHS_AHEAD, 1)
+  const last = new Date(horizon.getFullYear() + 1, 0, 1)
 
   while (cursor < last) {
     const month = monthOf(cursor)
