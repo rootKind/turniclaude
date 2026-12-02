@@ -505,8 +505,10 @@ export function ShiftItem({ shift, currentUserId, loggedInUserId, isSecondary, i
                 {hasInterest ? `${shift.shift_interested_users!.length} ❤️` : '0 ♡'}
               </span>
             ) : (
+              // 36x36 di area di tocco (02/12/2026: era 18x11): testo e ingombro
+              // visivo invariati, i margini negativi annullano lo spazio aggiunto.
               <button
-                className={cn('leading-none', isInterested ? 'text-interest-date' : 'text-muted-foreground')}
+                className={cn('flex h-9 w-9 -my-2 -mr-2 items-center justify-center rounded-full leading-none', isInterested ? 'text-interest-date' : 'text-muted-foreground')}
                 onClick={handleInterestToggle}
                 aria-label={isInterested ? 'Rimuovi interesse' : 'Sono interessato'}
               >

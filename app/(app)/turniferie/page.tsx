@@ -351,7 +351,7 @@ export default function TurniFeriePage() {
       </footer>
       {swapOpen && canManage && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 px-2 backdrop-blur-sm sm:items-center sm:px-4"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/35 px-2 backdrop-blur-sm sm:items-center sm:px-4"
           onClick={event => { if (event.target === event.currentTarget) setSwapOpen(false) }}
         >
           <div className="w-full max-w-sm max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-3xl border border-border bg-card pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-3xl">
@@ -373,7 +373,7 @@ export default function TurniFeriePage() {
             </button>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="font-semibold text-sm">Gestisci periodi</span>
-              <button onClick={() => setSwapOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">
+              <button onClick={() => setSwapOpen(false)} aria-label="Chiudi pannello" className="-m-1 p-2 hover:bg-muted rounded-lg transition-colors">
                 <X size={16} />
               </button>
             </div>

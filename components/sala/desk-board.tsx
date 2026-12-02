@@ -1,6 +1,6 @@
 'use client'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { createPortal } from 'react-dom'
+
 import { X, ChevronDown } from 'lucide-react'
 import { it } from 'date-fns/locale'
 import { format } from 'date-fns'
@@ -1224,7 +1224,7 @@ export function DeskBoard({
       {/* Schedule header — hidden during layout edit */}
       {!isEditing && (
         <div className="w-full rounded-lg border border-border/60 sala-card-title-sep sala-card-title">
-          <div className="flex h-7 items-center justify-between gap-2 px-2">
+          <div className="flex h-9 items-center justify-between gap-2 px-2">
             <div className="relative min-w-0 flex-1">
               <button
                 type="button"
@@ -1233,7 +1233,7 @@ export function DeskBoard({
                   if (!showDayPicker) setPickerMonth(new Date(cy, cm - 1))
                   setShowDayPicker(!showDayPicker)
                 }}
-                className="flex h-7 min-w-0 items-center gap-1 rounded-md px-1 text-xs font-semibold tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
+                className="flex h-9 min-w-0 items-center gap-1 rounded-md px-1.5 text-xs font-semibold tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
               >
                 <span className="truncate">{compactDateLabel}</span>
                 <ChevronDown size={12} className={`shrink-0 text-muted-foreground transition-transform ${showDayPicker ? 'rotate-180' : ''}`} />
@@ -1308,9 +1308,10 @@ export function DeskBoard({
             </div>
             {/* Turno N/M/P: solo lettere, nessuna scatola (01/12/2026, variante H2).
                 Il turno scelto lo dicono il peso e la barretta sotto la lettera
-                (`.sala-toolbar-chip` + `.sala-toolbar-underline`); `h-7 px-2` tengono
-                l'area di tocco a ~26x28, come i pulsanti di prima. */}
-            <div className="flex h-7 shrink-0 items-center text-xs font-semibold">
+                (`.sala-toolbar-chip` + `.sala-toolbar-underline`). L'area di tocco è
+                `h-9 px-2` (36px di altezza, 02/12/2026: era 28, sotto la soglia
+                comoda al dito); la lettera e la barretta restano identiche. */}
+            <div className="flex h-9 shrink-0 items-center text-xs font-semibold">
               {SHIFT_ORDER.map(s => {
                 const isSelected = selectedShift === s
                 return (
@@ -1319,7 +1320,7 @@ export function DeskBoard({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedShift(s)}
-                    className={`relative flex h-7 items-center px-2 transition-colors ${
+                    className={`relative flex h-9 items-center px-2 transition-colors ${
                       isSelected
                         ? 'sala-toolbar-chip font-extrabold'
                         : 'text-foreground/70 hover:text-foreground'
@@ -1653,22 +1654,22 @@ export function DeskBoard({
         />
       )}
 
-      {/* PDF upload timestamp / badge mese teorico — fixed sopra la bottom navbar.
-          FIX (22/09/2026): renderizzato in PORTAL su document.body — prima viveva
-          dentro PageTransitionWrapper (framer-motion): durante l'animazione di
-          ingresso (translateY 7→0) un transform su un antenato RINCHIUDE i fixed
-          nei bound del contenuto pagina, così il badge compariva a metà schermo
-          e «teletrasportato» in fondo quando il transform veniva rimosso a
-          animazione finita. Dal body non può più essere intrappolato. */}
-      {!isEditing && schedule && typeof document !== 'undefined' && createPortal(
-        <div className="fixed bottom-[calc(4rem_+_env(safe-area-inset-bottom,0px))] inset-x-0 flex justify-center pointer-events-none z-30">
-          <span className="text-[10px] text-muted-foreground/60 bg-background/80 backdrop-blur-sm px-2 py-0.5 rounded-full">
+      {/* PDF upload timestamp / badge mese teorico — NEL FLUSSO, ultima riga della board.
+          FIX (02/12/2026, emulatore Android 360/393/412px): prima era `fixed` a
+          `4rem` dal fondo, cioè ESATTAMENTE sul bordo alto della bottom-nav — che,
+          essendo z-50, lo copriva: la data del PDF restava appiccicata alla barra e
+          in parte sotto di essa. Ora la riga scorre con il contenuto: non può
+          finire sotto la barra, non dipende dalla safe-area e non ha più bisogno
+          del portale su document.body (che serviva a difendersi dal transform di
+          PageTransition). */}
+      {!isEditing && schedule && (
+        <div className="flex justify-center pt-1">
+          <span className="text-[10px] text-muted-foreground/60 bg-background/80 px-2 py-0.5 rounded-full">
             {schedule.source === 'theoretical'
               ? 'Turno teorico'
               : schedule.uploaded_at ? `PDF: ${formatDateTime(schedule.uploaded_at)}` : ''}
           </span>
-        </div>,
-        document.body,
+        </div>
       )}
 
       {/* History dialog */}

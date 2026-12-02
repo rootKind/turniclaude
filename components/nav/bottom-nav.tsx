@@ -234,7 +234,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
       {menuOpen && actions && (
         <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}>
           <div
-            className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)_+_5.5rem)] left-1/2 flex max-h-[65dvh] w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1 overflow-y-auto rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl"
+            className="absolute bottom-[calc(var(--nav-bottom)+4.75rem)] left-1/2 flex max-h-[65dvh] w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1 overflow-y-auto rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl"
             onClick={event => event.stopPropagation()}
           >
             {actions}
@@ -246,7 +246,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
         aria-label="Navigazione principale"
         onClickCapture={cancelNavClick}
         data-page-swipe-nav
-        className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)_+_0.75rem)] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[30rem] -translate-x-1/2 items-center gap-2"
+        className="fixed bottom-[var(--nav-bottom)] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[30rem] -translate-x-1/2 items-center gap-2"
       >
         <div
           className="app-liquid-surface relative flex min-w-0 flex-1 items-center justify-around rounded-full border border-border/70 px-1.5 py-1.5"

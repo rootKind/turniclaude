@@ -400,8 +400,9 @@ export function VacationRequestItem({
                 {hasInterest ? `${interestCount} ❤️` : '0 ♡'}
               </span>
             ) : (
+              // 36x36 di area di tocco (02/12/2026: era 18x11), ingombro visivo invariato.
               <button
-                className={cn('leading-none', isInterested ? 'text-interest-date' : 'text-muted-foreground')}
+                className={cn('flex h-9 w-9 -my-2 -mr-2 items-center justify-center rounded-full leading-none', isInterested ? 'text-interest-date' : 'text-muted-foreground')}
                 onClick={handleInterestToggle}
                 aria-label={isInterested ? 'Rimuovi interesse' : 'Sono interessato'}
               >

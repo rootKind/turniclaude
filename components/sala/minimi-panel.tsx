@@ -210,7 +210,7 @@ export function MinimiPanel({ cards, layout, dayISO, day, shift = 'M', reali, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
       <div className="bg-card rounded-xl shadow-xl w-full max-w-lg flex flex-col gap-3 p-5 max-h-[88vh]">
         <div>
           <h2 className="text-sm font-semibold">Minimi per card</h2>
@@ -271,7 +271,7 @@ export function MinimiPanel({ cards, layout, dayISO, day, shift = 'M', reali, on
                 title={s === 'M'
                   ? 'Da tutta la giornata: la mattina del giorno indicato usa già questi valori'
                   : `Solo dal turno ${s}: i turni precedenti restano quelli della voce in vigore prima`}
-                className={`w-7 h-6 rounded-md text-xs font-semibold border transition-colors ${
+                className={`w-8 h-8 rounded-md text-xs font-semibold border transition-colors ${
                   fromShift === s
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'border-border text-muted-foreground hover:text-foreground hover:bg-muted'
