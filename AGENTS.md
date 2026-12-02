@@ -29,7 +29,7 @@ storage), `web-push`, `framer-motion`, `sonner`, `@base-ui/react`, `pdf-parse`,
 | Test E2E | `npx playwright test` (dev server attivo, o `E2E_BASE_URL`) |
 | Install | `pnpm install` (pnpm 10 è nel PATH; altrimenti `npx --yes pnpm@10 install`) |
 | Sync lockfile | `npx --yes pnpm@10 install --lockfile-only` |
-| Migrations | `node scripts/apply-release-migrations.mjs [--prod] --from N --to M [--apply]` |
+| Migrations | `node scripts/apply-release-migrations.mjs [--prod] --from N --to M [--apply]` — `N`/`M` a una o tre cifre (`39` = `039`) |
 | Matcher del middleware | `node scripts/verify-proxy-matcher.mjs` |
 | Contratti notifiche | `node scripts/check-notif-templates.mjs` |
 

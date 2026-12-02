@@ -68,8 +68,10 @@ if (!ref) {
 }
 console.log(`Progetto: ${ref}${ha('--prod') ? '  (PRODUZIONE)' : '  (dev, da .env.local)'}`)
 
-const da = valore('--from', '018')
-const a = valore('--to', '033')
+/** `--from 39` deve valere `039`: il filtro confronta i primi tre caratteri del nome file. */
+const prefisso = (n) => (/^[0-9]{1,3}$/.test(n) ? n.padStart(3, '0') : n)
+const da = prefisso(valore('--from', '018'))
+const a = prefisso(valore('--to', '033'))
 const files = fs
   .readdirSync(MIGRAZIONI)
   .filter((f) => f.endsWith('.sql'))
