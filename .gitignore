@@ -116,3 +116,7 @@ scripts/dati-*.mjs
 
 # Foglio di lavoro dell'ufficio: dati, non codice (come «Turni esempio/»).
 /teorici.xlsx
+
+# SDK Android del progetto (scripts/android.mjs): emulatore, immagini e AVD
+# stanno qui, così `rm -rf .android-sdk` li toglie senza toccare la macchina.
+/.android-sdk/

@@ -32,6 +32,7 @@ storage), `web-push`, `framer-motion`, `sonner`, `@base-ui/react`, `pdf-parse`,
 | Migrations | `node scripts/apply-release-migrations.mjs [--prod] --from N --to M [--apply]` — `N`/`M` a una o tre cifre (`39` = `039`) |
 | Matcher del middleware | `node scripts/verify-proxy-matcher.mjs` |
 | Contratti notifiche | `node scripts/check-notif-templates.mjs` |
+| Emulatore Android | `node scripts/android.mjs avvia` — SDK e AVD locali in `.android-sdk/` (git-ignored) |
 
 `scripts/README.md` dice cosa fa ogni strumento riusabile; `tests/README.md` come generare la
 sessione e lanciare i gruppi di test.
@@ -351,7 +352,10 @@ scripts/     strumenti riusabili; i one-off non si committano
   (alcune pagine, incluso `app/(app)/dashboard/page.tsx`), `refs`/`purity` sui workaround
   documentati, e non si «sistemano» senza chiedere; (3) rotte protette toccate →
   `node scripts/verify-proxy-matcher.mjs`; (4) pacchetti, CSS globale o import toccati →
-  `pnpm build`; (5) UI e animazioni non viste in locale: dichiararlo, non dire «funziona».
+  `pnpm build`; (5) UI e animazioni non viste in locale: dichiararlo, non dire «funziona»;
+  (6) prima di un push, o dopo una pulizia che tocca più pagine: `npx playwright test
+  tests/fumo.spec.ts` (sei pagine, titolo + nessuno scroll orizzontale, nessun click) — **non** a
+  ogni modifica.
 - **Dev e produzione condividono gli id di `shift_types`, `shift_team_members` e
   `shift_cycle_templates`, NON quelli di Rilievo A–D** (id casuali): il `team_id` si confronta e
   si scrive per NOME di squadra. Per allineare: `scripts/allinea-squadre-prod.mjs` (dry-run di
@@ -366,7 +370,10 @@ scripts/     strumenti riusabili; i one-off non si committano
 ## Pendente
 
 - **Squadra verde, posto vacante:** template pronto (`piano.postiVacanti`, riga 5 ruotata di 65),
-  nessun membro lo occupa. Costa ~42 persone-mancanti al mese sulle card 4/5/6/7/10 nei turni M e P.
+  nessun membro lo occupa: sono ~20 turni M/P al mese di capacità che nessuno copre. Misurato
+  sui mesi reali (ott–dic 2026, `buildScheduleFromMonthData` + `minValuesForDay`) le scoperte
+  sulle card 4/5/6/7/10 NON cadono mai nei giorni/turni della riga vacante (ott 0, nov 1, dic 13,
+  tutte altrove): il «~42 al mese» che stava qui non è riproducibile, non va usato come motivo.
 - **`RIC|P` scoperta per scelta:** nella squadra RIC solo EBBREZZA e D'ADDONA fanno il
   pomeriggio; nessuna rotazione dei tre pattern copre il turno. Non addolcire il minimo
   `RIC|P = 1`: serve a farlo lampeggiare.

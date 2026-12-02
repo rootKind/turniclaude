@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, BarChart3, Bell, CalendarPlus, Heart, UserCheck, Users } from 'lucide-react'
-import type { AdminStats, StatsOverview, StatsShiftMode } from '@/app/api/admin/stats/route'
+import type { AdminStats, StatsOverview, StatsShiftMode, StatsUser } from '@/app/api/admin/stats/route'
 import { cn } from '@/lib/utils'
 import { StatsActivityChart } from './stats-activity-chart'
 import { StatsUserTable } from './stats-user-table'
@@ -68,7 +68,7 @@ export function StatsPage() {
 
           {/* NOTIFICHE (richiesta 25/09/2026): quante attivazioni e da dove —
               la schermata invasiva ('prompt') o le impostazioni ('settings'). */}
-          <PushStatsCard overview={data.overview} />
+          <PushStatsCard overview={data.overview} users={data.users} />
 
           <section className="rounded-xl border bg-card px-4 py-3">
             <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-3">Attività nel tempo</h2>
@@ -112,8 +112,13 @@ function OverviewCards({ overview, days }: { overview: StatsOverview; days: numb
   )
 }
 
-/** La barra della schermata invasiva: attivazioni totali e spaccata per sorgente. */
-function PushStatsCard({ overview }: { overview: StatsOverview }) {
+/**
+ * La barra della schermata invasiva: attivazioni totali e spaccata per sorgente.
+ * In fondo, chi non ha NESSUN dispositivo iscritto: è la lista che spiega perché
+ * una persona non riceve niente (non è un guasto, non ha attivato).
+ */
+function PushStatsCard({ overview, users }: { overview: StatsOverview; users: StatsUser[] }) {
+  const senzaDispositivi = users.filter(u => (u.push_devices ?? 0) === 0).length
   const total = overview.push_enabled ?? 0
   const daSchermata = overview.push_enabled_prompt ?? 0
   const daImpostazioni = overview.push_enabled_settings ?? 0
@@ -147,6 +152,10 @@ function PushStatsCard({ overview }: { overview: StatsOverview }) {
             <span>● {daSchermata.toLocaleString('it-IT')} dalla schermata ({pct(daSchermata)}%)</span>
             <span>{daImpostazioni.toLocaleString('it-IT')} dalle impostazioni ({pct(daImpostazioni)}%) ●</span>
           </div>
+          <p className="text-[11px] text-muted-foreground">
+            Senza dispositivi: <span className="font-semibold text-foreground tabular-nums">{senzaDispositivi}</span>
+            {' '}utenti su {users.length}
+          </p>
         </div>
       )}
     </section>

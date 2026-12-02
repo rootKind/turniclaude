@@ -38,6 +38,7 @@ Management API, `SUPABASE_ACCESS_TOKEN`. Il ref dev è `uokfixddsuqcjddbfkln`, p
 | `make-dev-icons.mjs` | Genera le icone PWA «Turni DEV» (banda gialla/nera «lavori in corso») dalle icone di produzione. **Rilanciare se cambia il logo.** | `node scripts/make-dev-icons.mjs` |
 | `measure-nav-prod.mjs` | Misura click→contenuto e richieste/byte di rete su `next build && next start` con throttling Fast 3G (catena deterministica di navigazione). | `node scripts/measure-nav-prod.mjs [baseURL] [out.json]` |
 | `measure-cache-first.mjs` | Misurazione A/B cache-first: click→contenuto del cambio mese su /turnisala (prima visita = rete, rivisita = cache IndexedDB). | `node scripts/measure-cache-first.mjs [variant] [baseURL] [out.json]` |
+| `android.mjs` | **Emulatore Android del progetto**: SDK, immagine e AVD stanno in `.android-sdk/` (git-ignored, `rm -rf` e spariscono). AVD `pwa-test` con 2 GB di RAM, 2 core, GPU host, niente audio: nato leggero per lasciare il PC usabile. La RISOLUZIONE si cambia a runtime (una sola AVD per 320/360/390 px), e `avvia` rimappa `localhost:3000` dentro l'emulatore (`adb reverse`). Se l'SDK manca: `sdkmanager --sdk_root=.android-sdk "platform-tools" "emulator" "platforms;android-34" "system-images;android-34;default;x86_64"`. | `node scripts/android.mjs avvia` · `dimensione 360 640 320` · `dimensione auto` · `stato` · `stop` |
 
 ## Rotazione, squadre e dati di ottobre
 
