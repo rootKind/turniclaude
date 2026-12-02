@@ -13,7 +13,7 @@
 //    principale. Il link di abbonamento resta, in secondo piano, per chi lo
 //    aggiunge dal computer e si accontenta degli eventi.
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarPlus, Check, Copy, RotateCcw } from 'lucide-react'
+import { CalendarPlus, Check, ChevronDown, Copy, RotateCcw } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -55,6 +55,10 @@ function detectPlatform(): Platform {
 export function CalendarSheet({ open, onClose }: Props) {
   const [feed, setFeed] = useState<FeedRow | null>(null)
   const [failed, setFailed] = useState(false)
+  // Il link non sta a vista: serve a pochi (fallback del `cid`, calendari
+  // terzi, revoca del token) e per gli altri è un URL di 60 caratteri in mezzo
+  // ai pulsanti. Chiuso di default (richiesta 03/12/2026).
+  const [linkOpen, setLinkOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
   // La piattaforma si DERIVA all'apertura (niente setState dentro l'effetto:
@@ -294,37 +298,53 @@ export function CalendarSheet({ open, onClose }: Props) {
                 </section>
               )}
 
-              <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Link del calendario
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    readOnly
-                    value={feedUrl}
-                    onFocus={event => event.currentTarget.select()}
-                    aria-label="Link del calendario"
-                    className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 px-2 py-2 text-[11px] text-muted-foreground"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void copyLink()}
-                    aria-label="Copia il link del calendario"
-                    className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
-                  >
-                    {copied ? <Check size={16} /> : <Copy size={16} />}
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  È un segreto: chi ha questo link vede i tuoi turni.
-                </p>
+              <div className="rounded-xl border border-border/60">
                 <button
                   type="button"
-                  onClick={() => void regenerate()}
-                  className="mt-2 flex min-h-11 items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  onClick={() => setLinkOpen(value => !value)}
+                  aria-expanded={linkOpen}
+                  aria-controls="calendar-link-drawer"
+                  className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <RotateCcw size={14} /> Rigenera il link (invalidare quello vecchio)
+                  <span>Link e revoca</span>
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className={cn('transition-transform', linkOpen && 'rotate-180')}
+                  />
                 </button>
+                {linkOpen && (
+                  <div id="calendar-link-drawer" className="border-t border-border/60 px-3 pb-3 pt-2">
+                    <p className="mb-1.5 text-[11px] leading-snug text-muted-foreground">
+                      Serve per i calendari terzi (Outlook, Thunderbird, Samsung) o se Google non apre il calendario col
+                      pulsante qui sopra. È un segreto: chi ha questo link vede i tuoi turni.
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        readOnly
+                        value={feedUrl}
+                        onFocus={event => event.currentTarget.select()}
+                        aria-label="Link del calendario"
+                        className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 px-2 py-2 text-[11px] text-muted-foreground"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void copyLink()}
+                        aria-label="Copia il link del calendario"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                      >
+                        {copied ? <Check size={16} /> : <Copy size={16} />}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void regenerate()}
+                      className="mt-2 flex min-h-11 items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      <RotateCcw size={14} /> Rigenera il link (invalida quello vecchio)
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
