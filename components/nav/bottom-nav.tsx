@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   Bell,
   CalendarDays,
+  CalendarPlus,
   CheckCheck,
   ClipboardList,
   GitCompareArrows,
@@ -27,6 +28,7 @@ import { FeedbackDialog } from '@/components/settings/feedback-dialog'
 import { useNotificationHistory } from '@/hooks/use-notification-history'
 import { NotificationBadge } from '@/components/ui/notification-badge'
 import { PageSwitcher } from '@/components/nav/page-switcher'
+import { CalendarSheet } from '@/components/nav/calendar-sheet'
 
 interface Props {
   feedbackUnread?: number
@@ -66,6 +68,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const navSwipeStart = useRef<{ x: number; y: number } | null>(null)
   const suppressNavClick = useRef(false)
   const comparing = useSyncExternalStore(subscribeToCompare, getCompareSnapshot, () => false)
@@ -132,6 +135,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
       return <>
         <Action onClick={() => runPageAction(comparing ? 'tuoturno-exit-compare' : 'tuoturno-open-confronta')} icon={Users} label={comparing ? 'Il tuo turno' : 'Confronta i turni di più dipendenti'} />
         <Action onClick={() => runPageAction('tuoturno-open-personalizza')} icon={Palette} label="Personalizza colori e stile delle card" />
+        <Action onClick={() => { setCalendarOpen(true); setMenuOpen(false) }} icon={CalendarPlus} label="Aggiungi a Calendar" />
       </>
     }
     if (pathname === '/notifiche') {
@@ -319,6 +323,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
       </nav>
 
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      <CalendarSheet open={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </>
   )
 }
