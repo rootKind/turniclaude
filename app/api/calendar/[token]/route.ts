@@ -158,6 +158,11 @@ export async function GET(
   }
   if (download) {
     headers['Content-Disposition'] = `attachment; filename="turni-${surname || 'sala'}.ics"`
+  } else {
+    // In abbonamento (`cid`, `webcal`) alcuni lettori vogliono un nome: senza
+    // `Content-Disposition` Google usa l'ultimo pezzo del percorso («<token>»),
+    // che in agenda diventa il nome del calendario.
+    headers['Content-Disposition'] = `inline; filename="turni-${surname || 'sala'}.ics"`
   }
 
   return new Response(body, { status: 200, headers })

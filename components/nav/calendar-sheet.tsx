@@ -111,6 +111,11 @@ export function CalendarSheet({ open, onClose }: Props) {
   const feedUrl = feed ? `${origin}/api/calendar/${feed.token}` : ''
   const webcalUrl = feedUrl.replace(/^https?:\/\//, 'webcal://')
   const downloadUrl = feed ? `${feedUrl}?download=1` : ''
+  // L'unico «un tocco» che Google offre: `cid` fa aprire Calendar con la
+  // richiesta di aggiungere QUEL calendario. Niente copia-incolla del link.
+  const googleAddUrl = feed
+    ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feedUrl)}`
+    : ''
   const shifts = (feed?.shifts ?? DEFAULT_CALENDAR_SETTINGS.shifts) as string[]
   const alarmShifts = (feed?.alarm_shifts ?? DEFAULT_CALENDAR_SETTINGS.alarmShifts) as string[]
   const alarm = feed?.alarm_minutes ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes
@@ -262,22 +267,30 @@ export function CalendarSheet({ open, onClose }: Props) {
                 <section className="rounded-xl border border-border/60 p-3">
                   <p className="mb-1 text-sm font-semibold">Google Calendar</p>
                   <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
-                    Su Google gli abbonamenti da URL <strong>non portano la sveglia</strong> e si aggiornano ogni
-                    12–24 h. Per avere l&apos;avviso: scarica il file e aprilo — Google Calendar importa i turni{' '}
-                    <strong>con la sveglia</strong> (una tantum).
+                    Un tocco: si apre Google Calendar e ti chiede di aggiungere il calendario. Poi si aggiorna da solo
+                    (ogni 12–24 h). Le <strong>sveglie no</strong>: Google le ignora nei calendari aggiunti così.
+                  </p>
+                  <a
+                    href={googleAddUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                  >
+                    <CalendarPlus size={16} /> Aggiungi a Google Calendar
+                  </a>
+                  <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+                    Se si apre l&apos;app e non succede nulla, apri lo stesso link nel browser. Vuoi anche la{' '}
+                    <strong>sveglia</strong>? L&apos;app Google Calendar su Android <strong>non importa</strong> i file
+                    .ics: scarica il file e aprilo con l&apos;app calendario del telefono (Samsung, Xiaomi…), oppure
+                    importalo dal sito di Google Calendar con «Sito desktop» attivo.
                   </p>
                   <a
                     href={downloadUrl}
                     download
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                    className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground"
                   >
-                    <CalendarPlus size={16} /> Scarica il file .ics
+                    Scarica il file .ics (con le sveglie)
                   </a>
-                  <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-                    Apri il file scaricato e scegli Google Calendar. Poi, se vuoi gli aggiornamenti automatici senza
-                    sveglia, aggiungi il link qui sotto da <em>Altri calendari → Da URL</em> (solo dal sito, non
-                    dall&apos;app).
-                  </p>
                 </section>
               )}
 
