@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { buildIcs, escapeIcsText, foldIcsLine, icsUtc, romeOffsetMinutes, romeToUtc } from '../lib/calendar/ics'
 import {
+  COURSE_TIME,
   eventsForDays,
   isCourseToken,
-  isRestToken,
   sectionOf,
   shiftKeyOf,
   type CalendarSettings,
@@ -18,7 +18,7 @@ import {
 const SETTINGS: CalendarSettings = {
   alarmMinutes: 60,
   shifts: ['M', 'P', 'N'],
-  showRest: false,
+  alarmShifts: ['M', 'P', 'N'],
   showCourse: false,
 }
 
@@ -54,47 +54,63 @@ test('il turno nudo non ha sezione, il tutor resta un turno di mattina', () => {
   expect(eventi([{ date: '2026-12-02', token: 'M' }])[0].summary).toBe('Mattina')
 })
 
-test('i turni non scelti non entrano, e la sveglia segue la stessa scelta', () => {
+test('importazione e sveglia sono due filtri SEPARATI', () => {
   const days: DayToken[] = [
     { date: '2026-12-01', token: 'M7S' },
     { date: '2026-12-02', token: 'P7S' },
     { date: '2026-12-03', token: 'N7S' },
   ]
-  const soloMattine = eventi(days, { shifts: ['M'] })
-  expect(soloMattine.map(e => e.kind)).toEqual(['shift'])
+
+  // Tutti in agenda, sveglia solo sulle mattine.
+  const soloMattinaSuona = eventi(days, { alarmShifts: ['M'] })
+  expect(soloMattinaSuona).toHaveLength(3)
+  expect(soloMattinaSuona.map(e => e.alarmMinutes)).toEqual([60, null, null])
+
+  // Solo le mattine in agenda, e suonano.
+  const soloMattine = eventi(days, { shifts: ['M'], alarmShifts: ['M'] })
+  expect(soloMattine).toHaveLength(1)
   expect(soloMattine[0].dateISO).toBe('2026-12-01')
   expect(soloMattine[0].alarmMinutes).toBe(60)
 
-  const senzaSveglia = eventi(days, { alarmMinutes: 0 })
-  expect(senzaSveglia).toHaveLength(3)
-  expect(senzaSveglia.every(e => e.alarmMinutes === null)).toBe(true)
+  // Tutto in agenda, nessuna sveglia.
+  const muto = eventi(days, { alarmShifts: [] })
+  expect(muto).toHaveLength(3)
+  expect(muto.every(e => e.alarmMinutes === null)).toBe(true)
+
+  // Anticipo «No»: nessun avviso anche se i turni sono scelti.
+  const zero = eventi(days, { alarmMinutes: 0 })
+  expect(zero).toHaveLength(3)
+  expect(zero.every(e => e.alarmMinutes === null)).toBe(true)
 })
 
-test('riposi e corsi sono eventi di tutta la giornata, e solo se richiesti', () => {
+test('i corsi sono 08:30–17:06, e i riposi non entrano mai', () => {
   const days: DayToken[] = [
     { date: '2026-12-04', token: 'RC' },
     { date: '2026-12-05', token: 'SpCA' },
     { date: '2026-12-06', token: 'A' },
   ]
-  expect(eventi(days)).toHaveLength(0) // né riposi né corsi richiesti
+  // Riposi e assenze non producono niente, nemmeno chiedendo i corsi.
+  expect(eventi(days)).toHaveLength(0)
+  expect(eventi(days, { showCourse: true })).toHaveLength(1)
 
-  const conRiposi = eventi(days, { showRest: true })
-  expect(conRiposi).toHaveLength(1)
-  expect(conRiposi[0].summary).toBe('Riposo (RC)')
-  expect(conRiposi[0].startTime).toBeUndefined()
-  expect(conRiposi[0].endDate).toBe('2026-12-05')
-  expect(conRiposi[0].alarmMinutes).toBeUndefined()
+  const [corso] = eventi(days, { showCourse: true })
+  expect(corso.summary).toBe('Corso (SpCA)')
+  expect([corso.startTime, corso.endTime]).toEqual([COURSE_TIME.start, COURSE_TIME.end])
+  expect(corso.startDate).toBe('2026-12-05')
+  expect(corso.endDate).toBe('2026-12-05')
+  expect(corso.alarmMinutes).toBeNull() // il corso non suona
 
-  const conCorsi = eventi(days, { showCourse: true })
-  expect(conCorsi).toHaveLength(1)
-  expect(conCorsi[0].summary).toBe('Corso (SpCA)')
-
-  expect(isRestToken('RM')).toBe(true)
-  expect(isRestToken('M7S')).toBe(false)
   expect(isCourseToken('SpCA')).toBe(true)
   expect(isCourseToken('SPW')).toBe(true)
   expect(isCourseToken('ISpN')).toBe(false) // istruttore, non corso
   expect(isCourseToken('M7S')).toBe(false)
+})
+
+test('il turno straordinario su un riposo è un turno normale', () => {
+  // Il PDF dice M7S in un giorno che il teorico dava RC: passa dal ramo turni.
+  const [evento] = eventi([{ date: '2026-12-07', token: 'M7S' }])
+  expect(evento.kind).toBe('shift')
+  expect(evento.alarmMinutes).toBe(60)
 })
 
 test('lo stesso giorno corretto dal PDF aggiorna l’evento, non ne crea un secondo', () => {
@@ -120,10 +136,10 @@ test('Europe/Rome: ora solare e ora legale', () => {
   expect(icsUtc(romeToUtc('2026-10-25', '06:00'))).toBe('20261025T050000Z')
 })
 
-test('l’ICS è valido: CRLF, righe entro 75 ottetti, sveglia e tutta la giornata', () => {
+test('l’ICS è valido: CRLF, righe entro 75 ottetti, sveglia e orari veri', () => {
   const events = [
     ...eventi([{ date: '2026-01-15', token: 'M7S' }]),
-    ...eventi([{ date: '2026-01-16', token: 'RC' }], { showRest: true }),
+    ...eventi([{ date: '2026-01-16', token: 'SpCA' }], { showCourse: true }),
   ]
   const ics = buildIcs(events, { calendarName: 'Turni Prova', now: new Date(Date.UTC(2026, 0, 1)) })
 
@@ -133,8 +149,9 @@ test('l’ICS è valido: CRLF, righe entro 75 ottetti, sveglia e tutta la giorna
   expect(ics).toContain('DTSTART:20260115T050000Z')
   expect(ics).toContain('DTEND:20260115T130000Z')
   expect(ics).toContain('TRIGGER:-PT60M')
-  expect(ics).toContain('DTSTART;VALUE=DATE:20260116')
-  expect(ics).toContain('DTEND;VALUE=DATE:20260117')
+  // Corso: 08:30–17:06 di Roma (CET) = 07:30–16:06Z.
+  expect(ics).toContain('DTSTART:20260116T073000Z')
+  expect(ics).toContain('DTEND:20260116T160600Z')
   expect(ics).toContain('X-WR-CALNAME:Turni Prova')
 
   const encoder = new TextEncoder()

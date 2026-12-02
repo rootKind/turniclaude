@@ -5,6 +5,15 @@
 // regole orarie sono quelle della sala (M 6–14, P 14–22, N 22–6, cfr.
 // lib/sala-minimi), e la notte FINISCE IL GIORNO DOPO — l'unico punto in cui
 // un evento può scivolare fuori dal mese.
+//
+// DUE FILTRI SEPARATI (richiesta 03/12/2026): `shifts` dice cosa ENTRA in
+// agenda, `alarmShifts` cosa SUONA. Un pomeriggio importato senza sveglia è un
+// evento normale; una notte non importata non esiste, quindi non ha nemmeno un
+// avviso. `alarmShifts` è un sottoinsieme di `shifts`.
+//
+// RIPOSI: non si importano. La richiesta iniziale li citava pensando ai turni
+// STRAORDINARI che cadono su un riposo — quelli sono turni veri nel PDF (M/P/N
+// su un giorno che il teorico dava RC) e passano dal ramo normale.
 import { classifyAltriToken } from '@/lib/altri-gruppi'
 import { parseShiftCode, isShiftWorkCode } from '@/lib/shift-tokens'
 import { addDays } from '@/lib/turni-teorici'
@@ -27,23 +36,24 @@ export const SHIFT_TIME: Record<ShiftKey, { start: string; end: string }> = {
   N: { start: '22:00', end: '06:00' },
 }
 
-const REST_TOKEN = /^(RM|RC|RI)$/i
+/** Orario generico di una giornata di corso (richiesta 03/12/2026). */
+export const COURSE_TIME = { start: '08:30', end: '17:06' } as const
 
 export interface CalendarSettings {
   /** Minuti prima dell'inizio; 0 = nessuna sveglia. */
   alarmMinutes: number
-  /** Turni che entrano in calendario (e che ricevono la sveglia). */
+  /** Turni che entrano in calendario. */
   shifts: ShiftKey[]
-  /** Riposi RC/RI/RM come eventi di tutta la giornata. */
-  showRest: boolean
-  /** Giornate di corso (famiglia Sp*, cfr. classifyAltriToken) come eventi di tutta la giornata. */
+  /** Turni che ricevono la sveglia (sottoinsieme di `shifts`). */
+  alarmShifts: ShiftKey[]
+  /** Giornate di corso (famiglia Sp*, cfr. classifyAltriToken). */
   showCourse: boolean
 }
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   alarmMinutes: 60,
   shifts: ['M', 'P', 'N'],
-  showRest: false,
+  alarmShifts: ['M', 'P', 'N'],
   showCourse: false,
 }
 
@@ -55,7 +65,7 @@ export interface DayToken {
   theoretical?: boolean
 }
 
-export type CalendarEventKind = 'shift' | 'rest' | 'course'
+export type CalendarEventKind = 'shift' | 'course'
 
 export interface CalendarEvent extends IcsEvent {
   kind: CalendarEventKind
@@ -75,10 +85,6 @@ export function sectionOf(token: string | null | undefined): string {
   const value = (token ?? '').trim()
   if (!value || !isShiftWorkCode(value)) return ''
   return parseShiftCode(value).section
-}
-
-export function isRestToken(token: string | null | undefined): boolean {
-  return REST_TOKEN.test((token ?? '').trim())
 }
 
 /** Giornata di corso: la famiglia Sp* (SpCA, SpN, SPW…), la stessa dei corsi in sala. */
@@ -106,7 +112,9 @@ export function eventsForDays(
 ): CalendarEvent[] {
   const domain = options.uidDomain ?? 'turnisala'
   const location = options.location ?? 'Sala C.C.C.'
-  const wanted = new Set<ShiftKey>(settings.shifts)
+  const imported = new Set<ShiftKey>(settings.shifts)
+  const ringing = new Set<ShiftKey>(settings.alarmShifts)
+  const alarmOn = settings.alarmMinutes > 0
   const events: CalendarEvent[] = []
 
   for (const day of days) {
@@ -117,36 +125,22 @@ export function eventsForDays(
 
     const shift = shiftKeyOf(token)
     if (shift) {
-      if (!wanted.has(shift)) continue
+      if (!imported.has(shift)) continue
       const times = SHIFT_TIME[shift]
-      const section = sectionOf(token)
       const isNight = shift === 'N'
       events.push({
         kind: 'shift',
         dateISO: date,
         uid: `${date}-turno@${domain}`,
-        summary: `${SHIFT_LABEL[shift]}${sectionSuffix(section)}`,
+        summary: `${SHIFT_LABEL[shift]}${sectionSuffix(sectionOf(token))}`,
         description: `Turno ${token} · ${location}${note}`,
         location,
         startDate: date,
         startTime: times.start,
         endDate: isNight ? addDays(date, 1) : date,
         endTime: times.end,
-        alarmMinutes: settings.alarmMinutes > 0 ? settings.alarmMinutes : null,
+        alarmMinutes: alarmOn && ringing.has(shift) ? settings.alarmMinutes : null,
         alarmText: `Turno ${SHIFT_LABEL[shift].toLowerCase()} alle ${times.start}`,
-      })
-      continue
-    }
-
-    if (settings.showRest && isRestToken(token)) {
-      events.push({
-        kind: 'rest',
-        dateISO: date,
-        uid: `${date}-riposo@${domain}`,
-        summary: `Riposo (${token.toUpperCase()})`,
-        description: `${note ? note.replace(/^ · /, '') : 'Riposo'} · ${location}`,
-        startDate: date,
-        endDate: addDays(date, 1),
       })
       continue
     }
@@ -157,10 +151,14 @@ export function eventsForDays(
         dateISO: date,
         uid: `${date}-corso@${domain}`,
         summary: `Corso (${token})`,
-        description: `Giornata di corso ${token}${note}`,
+        description: `Giornata di corso ${token} · ${COURSE_TIME.start}–${COURSE_TIME.end}${note}`,
         location,
         startDate: date,
-        endDate: addDays(date, 1),
+        startTime: COURSE_TIME.start,
+        endDate: date,
+        endTime: COURSE_TIME.end,
+        // Un corso non è un turno: nessuna sveglia, qualunque sia la scelta.
+        alarmMinutes: null,
       })
     }
   }
@@ -168,7 +166,7 @@ export function eventsForDays(
   return events
 }
 
-/** Sveglie effettive: solo per i turni scelti, mai per riposi e corsi. */
+/** Sveglie effettive: solo per i turni scelti, mai per i corsi. */
 export function alarmsCount(events: CalendarEvent[]): number {
   return events.filter(event => (event.alarmMinutes ?? 0) > 0).length
 }
