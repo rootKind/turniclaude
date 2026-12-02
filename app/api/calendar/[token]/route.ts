@@ -57,7 +57,7 @@ export async function GET(
 
   const { data: feed } = await supabase
     .from('user_calendar_feeds')
-    .select('user_id, alarm_minutes, shifts, alarm_shifts, show_course')
+    .select('user_id, shifts, alarm_m, alarm_p, alarm_n')
     .eq('token', token)
     .maybeSingle()
   if (!feed) return notFound()
@@ -96,13 +96,15 @@ export async function GET(
 
   const turni = (value: unknown): ShiftKey[] =>
     ((value ?? []) as string[]).filter((key): key is ShiftKey => (SHIFT_KEYS as string[]).includes(key))
-  const imported = turni(feed.shifts)
+  // Minuti per turno, 1–60 come la rotella del pannello; 0 = quel turno muto.
+  const minuti = (value: unknown): number => Math.min(60, Math.max(0, Math.round(Number(value ?? 0) || 0)))
   const settings = {
-    alarmMinutes: Math.min(1440, Math.max(0, Number(feed.alarm_minutes ?? 0))),
-    shifts: imported,
-    // La sveglia non può suonare su un turno che non è in agenda.
-    alarmShifts: turni(feed.alarm_shifts).filter(key => imported.includes(key)),
-    showCourse: feed.show_course === true,
+    shifts: turni(feed.shifts),
+    alarmMinutes: {
+      M: minuti(feed.alarm_m),
+      P: minuti(feed.alarm_p),
+      N: minuti(feed.alarm_n),
+    },
   }
 
   const days: DayToken[] = []

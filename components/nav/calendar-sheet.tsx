@@ -1,6 +1,6 @@
 'use client'
 
-// «AGGIUNGI A CALENDAR» (richiesta 02/12/2026).
+// «AGGIUNGI A CALENDAR» (richiesta 02/12/2026, rivista il 03/12/2026).
 //
 // PERCHÉ DUE STRADE E NON UNA:
 //  - APPLE: il link `webcal://` fa ABBONARE iOS Calendar, che aggiorna da solo
@@ -8,11 +8,15 @@
 //    scritti nell'evento (VALARM). Quindi su iPhone la sveglia arriva.
 //  - GOOGLE: gli abbonamenti «da URL» IGNORANO gli avvisi e si aggiornano ogni
 //    12–24 h, e dalle app Android/iOS non si possono nemmeno aggiungere (solo
-//    dal sito). L'unico modo per avere la sveglia su Android è IMPORTARE il
-//    file .ics (l'import tiene gli avvisi): è quello che fa il pulsante
-//    principale. Il link di abbonamento resta, in secondo piano, per chi lo
-//    aggiunge dal computer e si accontenta degli eventi.
-import { useEffect, useMemo, useState } from 'react'
+//    dal sito). Il pulsante usa il parametro `cid`, che apre Google Calendar
+//    con la richiesta di aggiungere QUEL calendario: un tocco, niente link da
+//    incollare. Il file .ics resta per le sveglie, che su Android passano
+//    dall'app calendario del telefono (Google Calendar non importa .ics).
+//
+// SVELLIA PER TURNO: una riga per M/P/N con la casella e la rotella dei minuti
+// (1–60). 0 sulla casella vuota = quel turno non suona. Corsi sempre dentro,
+// riposi mai.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, Check, ChevronDown, Copy, RotateCcw } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { createClient } from '@/lib/supabase/client'
@@ -27,10 +31,10 @@ import {
 interface FeedRow {
   user_id: string
   token: string
-  alarm_minutes: number
   shifts: string[]
-  alarm_shifts: string[]
-  show_course: boolean
+  alarm_m: number
+  alarm_p: number
+  alarm_n: number
 }
 
 interface Props {
@@ -38,7 +42,14 @@ interface Props {
   onClose: () => void
 }
 
-const ALARM_CHOICES = [0, 15, 30, 60, 120] as const
+const COLUMNS = 'user_id, token, shifts, alarm_m, alarm_p, alarm_n'
+
+/** Minuti selezionabili dalla rotella: 1–60. */
+const MINUTES = Array.from({ length: 60 }, (_, index) => index + 1)
+/** Larghezza di una cella della rotella, in px (coerente con `w-14`). */
+const CELL = 56
+/** Anticipo messo quando si spunta una casella ancora a zero. */
+const DEFAULT_LEAD = 30
 
 type Platform = 'ios' | 'android' | 'desktop'
 
@@ -55,25 +66,22 @@ function detectPlatform(): Platform {
 export function CalendarSheet({ open, onClose }: Props) {
   const [feed, setFeed] = useState<FeedRow | null>(null)
   const [failed, setFailed] = useState(false)
-  // Il link non sta a vista: serve a pochi (fallback del `cid`, calendari
-  // terzi, revoca del token) e per gli altri è un URL di 60 caratteri in mezzo
-  // ai pulsanti. Chiuso di default (richiesta 03/12/2026).
-  const [linkOpen, setLinkOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
-  // La piattaforma si DERIVA all'apertura (niente setState dentro l'effetto:
-  // sarebbe un render in cascata) e la scelta della scheda resta una preferenza.
+  // Il link non sta a vista: serve a pochi (fallback del `cid`, calendari
+  // terzi, revoca del token) e per gli altri è un URL di 60 caratteri in mezzo
+  // ai pulsanti. Sempre chiuso a ogni apertura del pannello.
+  const [linkOpen, setLinkOpen] = useState(false)
   const platform = useMemo<Platform>(() => (open ? detectPlatform() : 'desktop'), [open])
   const [targetChoice, setTargetChoice] = useState<'google' | 'apple' | null>(null)
   const target = targetChoice ?? (platform === 'ios' ? 'apple' : 'google')
 
-  // Il caricamento parte all'apertura, e lo stato si tocca SOLO dopo l'await:
-  // un setState sincrono dentro l'effetto provoca un render in cascata.
   useEffect(() => {
     if (!open) return
     let alive = true
     loadFeed().then(row => {
       if (!alive) return
+      setLinkOpen(false)
       if (row) setFeed(row)
       else setFailed(true)
     })
@@ -89,10 +97,10 @@ export function CalendarSheet({ open, onClose }: Props) {
     await supabase
       .from('user_calendar_feeds')
       .update({
-        alarm_minutes: merged.alarm_minutes,
         shifts: merged.shifts,
-        alarm_shifts: merged.alarm_shifts,
-        show_course: merged.show_course,
+        alarm_m: merged.alarm_m,
+        alarm_p: merged.alarm_p,
+        alarm_n: merged.alarm_n,
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', merged.user_id)
@@ -120,31 +128,25 @@ export function CalendarSheet({ open, onClose }: Props) {
   const googleAddUrl = feed
     ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feedUrl)}`
     : ''
+
   const shifts = (feed?.shifts ?? DEFAULT_CALENDAR_SETTINGS.shifts) as string[]
-  const alarmShifts = (feed?.alarm_shifts ?? DEFAULT_CALENDAR_SETTINGS.alarmShifts) as string[]
-  const alarm = feed?.alarm_minutes ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes
+  const alarmByShift: Record<ShiftKey, number> = {
+    M: feed?.alarm_m ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.M,
+    P: feed?.alarm_p ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.P,
+    N: feed?.alarm_n ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.N,
+  }
 
   function toggleShift(key: ShiftKey) {
     if (!feed) return
-    const has = shifts.includes(key)
-    const next = has ? shifts.filter(k => k !== key) : [...shifts, key]
+    const next = shifts.includes(key) ? shifts.filter(k => k !== key) : [...shifts, key]
     // Almeno un turno: un calendario vuoto non è una scelta, è un errore.
     if (next.length === 0) return
-    const ordinati = SHIFT_KEYS.filter(k => next.includes(k))
-    // Togliere un turno dall'importazione toglie anche la sua sveglia: non può
-    // suonare un turno che non è in agenda.
-    void patch({
-      shifts: ordinati,
-      alarm_shifts: SHIFT_KEYS.filter(k => alarmShifts.includes(k) && ordinati.includes(k)),
-    })
+    void patch({ shifts: SHIFT_KEYS.filter(k => next.includes(k)) })
   }
 
-  function toggleAlarmShift(key: ShiftKey) {
-    if (!feed) return
-    const next = alarmShifts.includes(key)
-      ? alarmShifts.filter(k => k !== key)
-      : [...alarmShifts, key]
-    void patch({ alarm_shifts: SHIFT_KEYS.filter(k => next.includes(k)) })
+  function setAlarm(key: ShiftKey, minutes: number) {
+    const clamped = Math.min(60, Math.max(0, Math.round(minutes)))
+    void patch({ [`alarm_${key.toLowerCase() as 'm' | 'p' | 'n'}`]: clamped } as Partial<FeedRow>)
   }
 
   async function copyLink() {
@@ -153,7 +155,7 @@ export function CalendarSheet({ open, onClose }: Props) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      /* clipboard negata: il campo sotto resta selezionabile a mano */
+      /* clipboard negata: il campo resta selezionabile a mano */
     }
   }
 
@@ -180,56 +182,74 @@ export function CalendarSheet({ open, onClose }: Props) {
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Turni da importare
                 </p>
-                <ShiftChips keys={SHIFT_KEYS} selected={shifts} onToggle={toggleShift} />
+                <div className="grid grid-cols-3 gap-1">
+                  {SHIFT_KEYS.map(key => {
+                    const active = shifts.includes(key)
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleShift(key)}
+                        aria-pressed={active}
+                        className={cn(
+                          'min-h-11 rounded-xl border px-2 text-sm font-medium transition-colors',
+                          active
+                            ? 'border-primary bg-primary/10 text-foreground'
+                            : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {SHIFT_LABEL[key]}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  Le giornate di corso entrano sempre, 08:30–17:06.
+                </p>
               </div>
 
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Sveglia · quanto prima
+                  Sveglia
                 </p>
-                <div className="grid grid-cols-5 gap-1">
-                  {ALARM_CHOICES.map(value => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => void patch({ alarm_minutes: value })}
-                      aria-pressed={alarm === value}
-                      className={cn(
-                        'min-h-11 rounded-xl border px-1 text-xs font-semibold transition-colors',
-                        alarm === value
-                          ? 'border-primary bg-primary/10 text-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {value === 0 ? 'No' : `${value}′`}
-                    </button>
-                  ))}
+                <div className="flex flex-col gap-1.5">
+                  {SHIFT_KEYS.map(key => {
+                    const imported = shifts.includes(key)
+                    const minutes = alarmByShift[key]
+                    return (
+                      <div
+                        key={key}
+                        className={cn(
+                          'flex min-h-14 items-center gap-2 rounded-xl border px-3 transition-colors',
+                          minutes > 0 ? 'border-primary bg-primary/5' : 'border-border',
+                          !imported && 'opacity-40',
+                        )}
+                      >
+                        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+                          <input
+                            type="checkbox"
+                            checked={minutes > 0}
+                            disabled={!imported}
+                            onChange={event => setAlarm(key, event.target.checked ? DEFAULT_LEAD : 0)}
+                            aria-label={`Sveglia per ${SHIFT_LABEL[key]}`}
+                            className="size-5 shrink-0 accent-[var(--primary)]"
+                          />
+                          <span className="truncate">{SHIFT_LABEL[key]}</span>
+                        </label>
+                        <MinuteWheel
+                          value={minutes}
+                          label={SHIFT_LABEL[key]}
+                          disabled={!imported || minutes === 0}
+                          onChange={next => setAlarm(key, next)}
+                        />
+                      </div>
+                    )
+                  })}
                 </div>
-                <p className="mt-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Sveglia solo su
-                </p>
-                <ShiftChips
-                  keys={SHIFT_KEYS.filter(key => shifts.includes(key))}
-                  selected={alarmShifts}
-                  onToggle={toggleAlarmShift}
-                  disabled={alarm === 0}
-                />
                 <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  {alarm === 0
-                    ? 'Anticipo «No»: nessuna sveglia, i turni entrano in agenda e basta.'
-                    : alarmShifts.length === 0
-                      ? 'Nessun turno scelto: il calendario è completo ma non suona niente.'
-                      : `Avviso ${alarm} minuti prima, solo sui turni evidenziati qui sopra.`}
-                  {saving ? ' Salvataggio…' : ''}
+                  {saving ? 'Salvataggio…' : 'Scorri la rotella (o tocca un numero) per l’anticipo di quel turno.'}
                 </p>
               </div>
-
-              <ToggleRow
-                label="Giornate di corso"
-                hint="Corsi e webinar (Sp*, SPW): 08:30–17:06, senza sveglia"
-                checked={feed.show_course}
-                onChange={value => void patch({ show_course: value })}
-              />
 
               {platform === 'ios' && (
                 <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
@@ -355,6 +375,89 @@ export function CalendarSheet({ open, onClose }: Props) {
 }
 
 /**
+ * La «rotella» dei minuti: 1–60 in una fila che si scorre di lato, con lo snap
+ * a una cella. Si può scorrere (l'anticipo si ferma quando ci si ferma) oppure
+ * toccare il numero voluto.
+ *
+ * Orizzontale e non verticale di proposito: il pannello scorre già in
+ * verticale, una rotella verticale gli ruberebbe il gesto.
+ */
+function MinuteWheel({
+  value,
+  label,
+  disabled,
+  onChange,
+}: {
+  value: number
+  label: string
+  disabled: boolean
+  onChange: (minutes: number) => void
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Posiziona la rotella sul valore corrente (solo DOM, nessuno stato).
+  // Il tappo iniziale vale una cella, quindi il valore `value` sta al centro
+  // con `scrollLeft = (value − 1) × CELL`.
+  useEffect(() => {
+    const el = ref.current
+    if (el) el.scrollLeft = Math.max(0, (value - 1) * CELL)
+  }, [value, disabled])
+
+  // Il timer non deve sopravvivere al pannello: altrimenti salva dopo la chiusura.
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  function handleScroll() {
+    const el = ref.current
+    if (!el || disabled) return
+    const next = Math.min(60, Math.max(1, Math.round(el.scrollLeft / CELL) + 1))
+    if (next === value) return
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => onChange(next), 450)
+  }
+
+  return (
+    <div
+      ref={ref}
+      onScroll={handleScroll}
+      role="group"
+      aria-label={`Minuti prima per ${label}`}
+      className={cn(
+        // TRE celle visibili: il valore scelto sta in mezzo, i vicini ai lati.
+        'flex w-[10.5rem] shrink-0 snap-x snap-mandatory overflow-x-auto',
+        // La barra di scorrimento coprirebbe i numeri: la si toglie (resta
+        // scorrevole con il dito e con la rotella del mouse).
+        '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        disabled && 'pointer-events-none opacity-50',
+      )}
+    >
+      {/* Tappi: senza, il primo e l'ultimo minuto non potrebbero mai stare al
+          centro e la rotella sembrerebbe sempre «sfalsata». */}
+      <span aria-hidden="true" className="w-14 shrink-0 snap-center" />
+      {MINUTES.map(minutes => (
+        <button
+          key={minutes}
+          type="button"
+          tabIndex={minutes === value ? 0 : -1}
+          onClick={() => {
+            if (timer.current) clearTimeout(timer.current)
+            onChange(minutes)
+          }}
+          aria-pressed={minutes === value}
+          className={cn(
+            'w-14 shrink-0 snap-center py-2 text-center text-sm tabular-nums transition-colors',
+            minutes === value ? 'font-bold text-foreground' : 'text-muted-foreground/70',
+          )}
+        >
+          {minutes}′
+        </button>
+      ))}
+      <span aria-hidden="true" className="w-14 shrink-0 snap-center" />
+    </div>
+  )
+}
+
+/**
  * Riga del feed dell'utente, creata al primo utilizzo.
  *
  * Sta FUORI dal componente perché non tocca nessuno stato React: la policy RLS
@@ -366,10 +469,9 @@ async function loadFeed(): Promise<FeedRow | null> {
   const userId = auth.user?.id
   if (!userId) return null
 
-  const columns = 'user_id, token, alarm_minutes, shifts, alarm_shifts, show_course'
   const { data } = await supabase
     .from('user_calendar_feeds')
-    .select(columns)
+    .select(COLUMNS)
     .eq('user_id', userId)
     .maybeSingle()
   if (data) return data as FeedRow
@@ -377,88 +479,7 @@ async function loadFeed(): Promise<FeedRow | null> {
   const { data: created } = await supabase
     .from('user_calendar_feeds')
     .insert({ user_id: userId })
-    .select(columns)
+    .select(COLUMNS)
     .maybeSingle()
   return (created as FeedRow | null) ?? null
-}
-
-/** Fila di turni selezionabili: la usano sia l'importazione sia la sveglia. */
-function ShiftChips({
-  keys,
-  selected,
-  onToggle,
-  disabled = false,
-}: {
-  keys: ShiftKey[]
-  selected: string[]
-  onToggle: (key: ShiftKey) => void
-  disabled?: boolean
-}) {
-  return (
-    <div className="grid grid-cols-3 gap-1">
-      {keys.map(key => {
-        const active = selected.includes(key)
-        return (
-          <button
-            key={key}
-            type="button"
-            disabled={disabled}
-            onClick={() => onToggle(key)}
-            aria-pressed={active}
-            className={cn(
-              'min-h-11 rounded-xl border px-2 text-sm font-medium transition-colors disabled:opacity-40',
-              active
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {SHIFT_LABEL[key]}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function ToggleRow({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string
-  hint: string
-  checked: boolean
-  onChange: (value: boolean) => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-      className={cn(
-        'flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 text-left transition-colors',
-        checked ? 'border-primary bg-primary/5' : 'border-border',
-      )}
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          'relative h-6 w-10 shrink-0 rounded-full transition-colors',
-          checked ? 'bg-primary' : 'bg-muted-foreground/30',
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-0.5 size-5 rounded-full bg-background transition-all',
-            checked ? 'left-[1.125rem]' : 'left-0.5',
-          )}
-        />
-      </span>
-    </button>
-  )
 }

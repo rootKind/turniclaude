@@ -6,20 +6,22 @@ import {
   isCourseToken,
   sectionOf,
   shiftKeyOf,
+  type AlarmMinutes,
   type CalendarSettings,
   type DayToken,
 } from '../lib/calendar/shift-events'
 
-// CALENDARIO PERSONALE (02/12/2026): la logica pura del feed .ics.
-// Niente rete e niente pagina: sono le regole che decidono cosa finisce in
-// agenda e quando suona la sveglia, cioè l'unica parte che può sbagliare in
-// silenzio (un evento all'ora sbagliata non lo vede nessun test end-to-end).
+// CALENDARIO PERSONALE (02/12/2026, sveglia per turno dal 03/12/2026): la
+// logica pura del feed .ics. Niente rete e niente pagina: sono le regole che
+// decidono cosa finisce in agenda e quando suona la sveglia, cioè l'unica
+// parte che può sbagliare in silenzio (un evento all'ora sbagliata non lo vede
+// nessun test end-to-end).
+
+const TUTTI: AlarmMinutes = { M: 60, P: 60, N: 60 }
 
 const SETTINGS: CalendarSettings = {
-  alarmMinutes: 60,
   shifts: ['M', 'P', 'N'],
-  alarmShifts: ['M', 'P', 'N'],
-  showCourse: false,
+  alarmMinutes: TUTTI,
 }
 
 function eventi(days: DayToken[], settings: Partial<CalendarSettings> = {}) {
@@ -54,51 +56,46 @@ test('il turno nudo non ha sezione, il tutor resta un turno di mattina', () => {
   expect(eventi([{ date: '2026-12-02', token: 'M' }])[0].summary).toBe('Mattina')
 })
 
-test('importazione e sveglia sono due filtri SEPARATI', () => {
+test('importazione e sveglia sono independenti, e la sveglia è PER TURNO', () => {
   const days: DayToken[] = [
     { date: '2026-12-01', token: 'M7S' },
     { date: '2026-12-02', token: 'P7S' },
     { date: '2026-12-03', token: 'N7S' },
   ]
 
-  // Tutti in agenda, sveglia solo sulle mattine.
-  const soloMattinaSuona = eventi(days, { alarmShifts: ['M'] })
-  expect(soloMattinaSuona).toHaveLength(3)
-  expect(soloMattinaSuona.map(e => e.alarmMinutes)).toEqual([60, null, null])
+  // Tutti in agenda, ogni turno con il SUO anticipo (e il pomeriggio muto).
+  const perTurno = eventi(days, { alarmMinutes: { M: 60, P: 0, N: 15 } })
+  expect(perTurno).toHaveLength(3)
+  expect(perTurno.map(e => e.alarmMinutes)).toEqual([60, null, 15])
 
   // Solo le mattine in agenda, e suonano.
-  const soloMattine = eventi(days, { shifts: ['M'], alarmShifts: ['M'] })
+  const soloMattine = eventi(days, { shifts: ['M'] })
   expect(soloMattine).toHaveLength(1)
   expect(soloMattine[0].dateISO).toBe('2026-12-01')
   expect(soloMattine[0].alarmMinutes).toBe(60)
 
-  // Tutto in agenda, nessuna sveglia.
-  const muto = eventi(days, { alarmShifts: [] })
+  // Tutti in agenda, nessuna sveglia.
+  const muto = eventi(days, { alarmMinutes: { M: 0, P: 0, N: 0 } })
   expect(muto).toHaveLength(3)
   expect(muto.every(e => e.alarmMinutes === null)).toBe(true)
-
-  // Anticipo «No»: nessun avviso anche se i turni sono scelti.
-  const zero = eventi(days, { alarmMinutes: 0 })
-  expect(zero).toHaveLength(3)
-  expect(zero.every(e => e.alarmMinutes === null)).toBe(true)
 })
 
-test('i corsi sono 08:30–17:06, e i riposi non entrano mai', () => {
+test('i corsi entrano sempre a 08:30–17:06, i riposi mai', () => {
   const days: DayToken[] = [
     { date: '2026-12-04', token: 'RC' },
     { date: '2026-12-05', token: 'SpCA' },
     { date: '2026-12-06', token: 'A' },
   ]
-  // Riposi e assenze non producono niente, nemmeno chiedendo i corsi.
-  expect(eventi(days)).toHaveLength(0)
-  expect(eventi(days, { showCourse: true })).toHaveLength(1)
+  // Nessuna opzione: il corso c'è comunque, riposo e assenza non producono nulla.
+  const eventiGrezzi = eventi(days)
+  expect(eventiGrezzi).toHaveLength(1)
 
-  const [corso] = eventi(days, { showCourse: true })
+  const [corso] = eventiGrezzi
   expect(corso.summary).toBe('Corso (SpCA)')
   expect([corso.startTime, corso.endTime]).toEqual([COURSE_TIME.start, COURSE_TIME.end])
   expect(corso.startDate).toBe('2026-12-05')
   expect(corso.endDate).toBe('2026-12-05')
-  expect(corso.alarmMinutes).toBeNull() // il corso non suona
+  expect(corso.alarmMinutes).toBeNull() // il corso non suona, mai
 
   expect(isCourseToken('SpCA')).toBe(true)
   expect(isCourseToken('SPW')).toBe(true)
@@ -139,7 +136,7 @@ test('Europe/Rome: ora solare e ora legale', () => {
 test('l’ICS è valido: CRLF, righe entro 75 ottetti, sveglia e orari veri', () => {
   const events = [
     ...eventi([{ date: '2026-01-15', token: 'M7S' }]),
-    ...eventi([{ date: '2026-01-16', token: 'SpCA' }], { showCourse: true }),
+    ...eventi([{ date: '2026-01-16', token: 'SpCA' }]),
   ]
   const ics = buildIcs(events, { calendarName: 'Turni Prova', now: new Date(Date.UTC(2026, 0, 1)) })
 
@@ -176,6 +173,6 @@ test('virgole e punti e virgola non rompono il file, le righe lunghe si spezzano
 })
 
 test('senza sveglia configurata non c’è nessun VALARM', () => {
-  const ics = buildIcs(eventi([{ date: '2026-01-15', token: 'M7S' }], { alarmMinutes: 0 }))
+  const ics = buildIcs(eventi([{ date: '2026-01-15', token: 'M7S' }], { alarmMinutes: { M: 0, P: 0, N: 0 } }))
   expect(ics).not.toContain('BEGIN:VALARM')
 })
