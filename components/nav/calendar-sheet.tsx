@@ -174,6 +174,21 @@ export function CalendarSheet({ open, onClose }: Props) {
   const selected = (key: ShiftKey) => draft.shifts.includes(key)
   const canSave = draft.shifts.length > 0 && !saving
 
+  // «Salva» compare solo se c'è qualcosa da salvare: dopo il salvataggio
+  // sparisce (la parte calendario appena comparsa è la conferma), e torna
+  // appena si tocca un turno o una rotella.
+  const savedShifts = SHIFT_KEYS.filter(key => (feed?.shifts ?? []).includes(key))
+  const savedAlarm: AlarmMinutes = {
+    M: feed?.alarm_m ?? 0,
+    P: feed?.alarm_p ?? 0,
+    N: feed?.alarm_n ?? 0,
+  }
+  const changed =
+    draft.shifts.length !== savedShifts.length ||
+    draft.shifts.some(key => !savedShifts.includes(key)) ||
+    SHIFT_KEYS.some(key => draft.alarm[key] !== savedAlarm[key])
+  const showSave = !unlocked || changed || saving || saveFailed
+
   function toggleShift(key: ShiftKey) {
     setDraft(current => ({
       ...current,
@@ -295,26 +310,30 @@ export function CalendarSheet({ open, onClose }: Props) {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void save()}
-                disabled={!canSave}
-                className={cn(
-                  'min-h-12 rounded-xl text-sm font-semibold transition-opacity',
-                  canSave
-                    ? 'bg-primary text-primary-foreground'
-                    : 'cursor-not-allowed bg-muted text-muted-foreground',
-                )}
-              >
-                {saving ? 'Salvataggio…' : 'Salva'}
-              </button>
-              {saveFailed && (
-                <p className="-mt-2 text-[11px] font-medium text-destructive">
-                  Non salvato: controlla la connessione e riprova.
-                </p>
-              )}
-              {draft.shifts.length === 0 && (
-                <p className="-mt-2 text-[11px] text-muted-foreground">Scegli almeno un turno per salvare.</p>
+              {showSave && (
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    disabled={!canSave}
+                    className={cn(
+                      'min-h-12 rounded-xl text-sm font-semibold transition-opacity',
+                      canSave
+                        ? 'bg-primary text-primary-foreground'
+                        : 'cursor-not-allowed bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {saving ? 'Salvataggio…' : 'Salva'}
+                  </button>
+                  {saveFailed && (
+                    <p className="text-[11px] font-medium text-destructive">
+                      Non salvato: controlla la connessione e riprova.
+                    </p>
+                  )}
+                  {draft.shifts.length === 0 && (
+                    <p className="text-[11px] text-muted-foreground">Scegli almeno un turno per salvare.</p>
+                  )}
+                </div>
               )}
 
               {unlocked && (
