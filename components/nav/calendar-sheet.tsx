@@ -1,6 +1,14 @@
 'use client'
 
-// «AGGIUNGI A CALENDAR» (richiesta 02/12/2026, rivista il 03/12/2026).
+// «AGGIUNGI A CALENDAR» (richiesta 02/12/2026; form a due tempi dal 03/12/2026).
+//
+// DUE TEMPI, UN SOLO SALVATAGGIO. Prima ogni tocco su una casella o sulla
+// rotella scriveva una riga: aprire il pannello per curiosare lasciava una
+// scia di UPDATE. Ora le scelte restano locali e si commettono solo con
+// «Salva»; sotto il pulsante compare il calendario, cioè il pezzo che serve a
+// chi ha appena deciso cosa mettere in agenda. A pannello mai configurato i tre
+// turni partono spenti e le rotelle sono ferme: niente da sbloccare, niente da
+// interpretare.
 //
 // PERCHÉ DUE STRADE E NON UNA:
 //  - APPLE: il link `webcal://` fa ABBONARE iOS Calendar, che aggiorna da solo
@@ -13,18 +21,18 @@
 //    incollare. Il file .ics resta per le sveglie, che su Android passano
 //    dall'app calendario del telefono (Google Calendar non importa .ics).
 //
-// SVELLIA PER TURNO: una riga per M/P/N con la casella e la rotella dei minuti
-// (1–60). 0 sulla casella vuota = quel turno non suona. Corsi sempre dentro,
-// riposi mai.
+// SVELLIA PER TURNO: una colonna per MAT/POM/NOT con la casella in testa e la
+// rotella dei minuti (1–60, oppure «—» = spenta). Corsi sempre dentro, riposi
+// mai.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, Check, ChevronDown, Copy, RotateCcw } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import {
-  DEFAULT_CALENDAR_SETTINGS,
   SHIFT_KEYS,
   SHIFT_LABEL,
+  type AlarmMinutes,
   type ShiftKey,
 } from '@/lib/calendar/shift-events'
 
@@ -44,14 +52,14 @@ interface Props {
 
 const COLUMNS = 'user_id, token, shifts, alarm_m, alarm_p, alarm_n'
 
-/** Minuti selezionabili dalla rotella: 1–60. */
-const MINUTES = Array.from({ length: 60 }, (_, index) => index + 1)
+/** Celle della rotella: 0 = sveglia spenta, poi 1–60 minuti. */
+const CELLS = Array.from({ length: 61 }, (_, index) => index)
 /** Altezza di una cella della rotella, in px (coerente con `h-8`). */
 const CELL = 32
-/** Sigla di colonna: tre nomi interi su 360 px non ci stanno. */
-const SHORT_LABEL: Record<ShiftKey, string> = { M: 'MAT', P: 'POM', N: 'NOT' }
 /** Anticipo messo quando si spunta una casella ancora a zero. */
 const DEFAULT_LEAD = 30
+/** Sigla di colonna: tre nomi interi su 360 px non ci stanno. */
+const SHORT_LABEL: Record<ShiftKey, string> = { M: 'MAT', P: 'POM', N: 'NOT' }
 
 type Platform = 'ios' | 'android' | 'desktop'
 
@@ -69,7 +77,16 @@ export function CalendarSheet({ open, onClose }: Props) {
   const [feed, setFeed] = useState<FeedRow | null>(null)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Le scelte del form: si scrivono sul database SOLO con «Salva».
+  const [draft, setDraft] = useState<{ shifts: ShiftKey[]; alarm: AlarmMinutes }>({
+    shifts: [],
+    alarm: { M: 0, P: 0, N: 0 },
+  })
+  // La parte calendario (Google/Apple) compare dopo il salvataggio: prima non
+  // c'è niente da aggiungere a un calendario che non è stato ancora deciso.
+  const [unlocked, setUnlocked] = useState(false)
   // Il link non sta a vista: serve a pochi (fallback del `cid`, calendari
   // terzi, revoca del token) e per gli altri è un URL di 60 caratteri in mezzo
   // ai pulsanti. Sempre chiuso a ogni apertura del pannello.
@@ -84,29 +101,52 @@ export function CalendarSheet({ open, onClose }: Props) {
     loadFeed().then(row => {
       if (!alive) return
       setLinkOpen(false)
-      if (row) setFeed(row)
-      else setFailed(true)
+      setSaveFailed(false)
+      if (!row) {
+        setFailed(true)
+        return
+      }
+      const shifts = SHIFT_KEYS.filter(key => row.shifts.includes(key))
+      setFeed(row)
+      setDraft({
+        shifts,
+        alarm: { M: row.alarm_m, P: row.alarm_p, N: row.alarm_n },
+      })
+      // Righe già configurate aprono la parte calendario: il pannello non serve
+      // solo a decidere, serve anche a prendere il link.
+      setUnlocked(shifts.length > 0)
     })
     return () => { alive = false }
   }, [open])
 
-  async function patch(next: Partial<FeedRow>) {
-    if (!feed) return
-    const merged = { ...feed, ...next }
-    setFeed(merged)
+  async function save() {
+    if (!feed || draft.shifts.length === 0) return
     setSaving(true)
+    setSaveFailed(false)
     const supabase = createClient()
-    await supabase
+    const { error } = await supabase
       .from('user_calendar_feeds')
       .update({
-        shifts: merged.shifts,
-        alarm_m: merged.alarm_m,
-        alarm_p: merged.alarm_p,
-        alarm_n: merged.alarm_n,
+        shifts: SHIFT_KEYS.filter(key => draft.shifts.includes(key)),
+        alarm_m: draft.alarm.M,
+        alarm_p: draft.alarm.P,
+        alarm_n: draft.alarm.N,
         updated_at: new Date().toISOString(),
       })
-      .eq('user_id', merged.user_id)
+      .eq('user_id', feed.user_id)
     setSaving(false)
+    if (error) {
+      setSaveFailed(true)
+      return
+    }
+    setFeed({
+      ...feed,
+      shifts: draft.shifts,
+      alarm_m: draft.alarm.M,
+      alarm_p: draft.alarm.P,
+      alarm_n: draft.alarm.N,
+    })
+    setUnlocked(true)
   }
 
   async function regenerate() {
@@ -131,24 +171,21 @@ export function CalendarSheet({ open, onClose }: Props) {
     ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feedUrl)}`
     : ''
 
-  const shifts = (feed?.shifts ?? DEFAULT_CALENDAR_SETTINGS.shifts) as string[]
-  const alarmByShift: Record<ShiftKey, number> = {
-    M: feed?.alarm_m ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.M,
-    P: feed?.alarm_p ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.P,
-    N: feed?.alarm_n ?? DEFAULT_CALENDAR_SETTINGS.alarmMinutes.N,
-  }
+  const selected = (key: ShiftKey) => draft.shifts.includes(key)
+  const canSave = draft.shifts.length > 0 && !saving
 
   function toggleShift(key: ShiftKey) {
-    if (!feed) return
-    const next = shifts.includes(key) ? shifts.filter(k => k !== key) : [...shifts, key]
-    // Almeno un turno: un calendario vuoto non è una scelta, è un errore.
-    if (next.length === 0) return
-    void patch({ shifts: SHIFT_KEYS.filter(k => next.includes(k)) })
+    setDraft(current => ({
+      ...current,
+      shifts: current.shifts.includes(key)
+        ? current.shifts.filter(item => item !== key)
+        : SHIFT_KEYS.filter(item => item === key || current.shifts.includes(item)),
+    }))
   }
 
   function setAlarm(key: ShiftKey, minutes: number) {
     const clamped = Math.min(60, Math.max(0, Math.round(minutes)))
-    void patch({ [`alarm_${key.toLowerCase() as 'm' | 'p' | 'n'}`]: clamped } as Partial<FeedRow>)
+    setDraft(current => ({ ...current, alarm: { ...current.alarm, [key]: clamped } }))
   }
 
   async function copyLink() {
@@ -182,11 +219,11 @@ export function CalendarSheet({ open, onClose }: Props) {
             <div className="flex flex-col gap-4">
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Turni da importare
+                  1 · Turni da importare
                 </p>
                 <div className="grid grid-cols-3 gap-1">
                   {SHIFT_KEYS.map(key => {
-                    const active = shifts.includes(key)
+                    const active = selected(key)
                     return (
                       <button
                         key={key}
@@ -212,22 +249,27 @@ export function CalendarSheet({ open, onClose }: Props) {
 
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Sveglia
+                  2 · Sveglia
                 </p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {SHIFT_KEYS.map(key => {
-                    const imported = shifts.includes(key)
-                    const minutes = alarmByShift[key]
+                    const imported = selected(key)
+                    const minutes = draft.alarm[key]
                     return (
                       <div
                         key={key}
                         className={cn(
                           'flex flex-col items-center gap-1 rounded-xl border p-1.5 transition-colors',
-                          minutes > 0 ? 'border-primary bg-primary/5' : 'border-border',
                           !imported && 'opacity-40',
+                          imported && minutes > 0 ? 'border-primary bg-primary/5' : 'border-border',
                         )}
                       >
-                        <label className="flex w-full items-center justify-center gap-1 text-[11px] font-semibold">
+                        <label
+                          className={cn(
+                            'flex w-full items-center justify-center gap-1 text-[11px] font-semibold',
+                            !imported && 'cursor-not-allowed',
+                          )}
+                        >
                           <input
                             type="checkbox"
                             checked={minutes > 0}
@@ -241,7 +283,7 @@ export function CalendarSheet({ open, onClose }: Props) {
                         <MinuteWheel
                           value={minutes}
                           label={SHIFT_LABEL[key]}
-                          disabled={!imported || minutes === 0}
+                          disabled={!imported}
                           onChange={next => setAlarm(key, next)}
                         />
                       </div>
@@ -249,125 +291,152 @@ export function CalendarSheet({ open, onClose }: Props) {
                   })}
                 </div>
                 <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                  {saving ? 'Salvataggio…' : 'Scorri le rotelle (o tocca un numero) per l’anticipo di ogni turno.'}
+                  «—» = nessuna sveglia. Scorri la rotella (o tocca un numero) per l’anticipo di quel turno.
                 </p>
               </div>
 
-              {platform === 'ios' && (
-                <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
-                  {(['apple', 'google'] as const).map(value => (
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={!canSave}
+                className={cn(
+                  'min-h-12 rounded-xl text-sm font-semibold transition-opacity',
+                  canSave
+                    ? 'bg-primary text-primary-foreground'
+                    : 'cursor-not-allowed bg-muted text-muted-foreground',
+                )}
+              >
+                {saving ? 'Salvataggio…' : 'Salva'}
+              </button>
+              {saveFailed && (
+                <p className="-mt-2 text-[11px] font-medium text-destructive">
+                  Non salvato: controlla la connessione e riprova.
+                </p>
+              )}
+              {draft.shifts.length === 0 && (
+                <p className="-mt-2 text-[11px] text-muted-foreground">Scegli almeno un turno per salvare.</p>
+              )}
+
+              {unlocked && (
+                <div className="flex flex-col gap-4">
+                  {platform === 'ios' && (
+                    <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
+                      {(['apple', 'google'] as const).map(value => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setTargetChoice(value)}
+                          aria-pressed={target === value}
+                          className={cn(
+                            'min-h-11 flex-1 rounded-lg text-sm font-semibold transition-colors',
+                            target === value
+                              ? 'bg-background text-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {value === 'apple' ? 'Apple Calendar' : 'Google Calendar'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {showApple && (
+                    <section className="rounded-xl border border-border/60 p-3">
+                      <p className="mb-1 text-sm font-semibold">Apple Calendar</p>
+                      <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
+                        Abbonamento: si aggiorna da solo (~1 h) e <strong>tiene la sveglia</strong>.
+                      </p>
+                      <a
+                        href={webcalUrl}
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                      >
+                        <CalendarPlus size={16} /> Aggiungi a Apple Calendar
+                      </a>
+                    </section>
+                  )}
+
+                  {showGoogle && (
+                    <section className="rounded-xl border border-border/60 p-3">
+                      <p className="mb-1 text-sm font-semibold">Google Calendar</p>
+                      <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
+                        Un tocco: si apre Google Calendar e ti chiede di aggiungere il calendario. Poi si aggiorna da
+                        solo (ogni 12–24 h). Le <strong>sveglie no</strong>: Google le ignora nei calendari aggiunti
+                        così.
+                      </p>
+                      <a
+                        href={googleAddUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                      >
+                        <CalendarPlus size={16} /> Aggiungi a Google Calendar
+                      </a>
+                      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+                        Se si apre l&apos;app e non succede nulla, apri lo stesso link nel browser. Vuoi anche la{' '}
+                        <strong>sveglia</strong>? L&apos;app Google Calendar su Android <strong>non importa</strong> i
+                        file .ics: scarica il file e aprilo con l&apos;app calendario del telefono (Samsung, Xiaomi…),
+                        oppure importalo dal sito di Google Calendar con «Sito desktop» attivo.
+                      </p>
+                      <a
+                        href={downloadUrl}
+                        download
+                        className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground"
+                      >
+                        Scarica il file .ics (con le sveglie)
+                      </a>
+                    </section>
+                  )}
+
+                  <div className="rounded-xl border border-border/60">
                     <button
-                      key={value}
                       type="button"
-                      onClick={() => setTargetChoice(value)}
-                      aria-pressed={target === value}
-                      className={cn(
-                        'min-h-11 flex-1 rounded-lg text-sm font-semibold transition-colors',
-                        target === value
-                          ? 'bg-background text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
+                      onClick={() => setLinkOpen(value => !value)}
+                      aria-expanded={linkOpen}
+                      aria-controls="calendar-link-drawer"
+                      className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      {value === 'apple' ? 'Apple Calendar' : 'Google Calendar'}
+                      <span>Link e revoca</span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={cn('transition-transform', linkOpen && 'rotate-180')}
+                      />
                     </button>
-                  ))}
+                    {linkOpen && (
+                      <div id="calendar-link-drawer" className="border-t border-border/60 px-3 pb-3 pt-2">
+                        <p className="mb-1.5 text-[11px] leading-snug text-muted-foreground">
+                          Serve per i calendari terzi (Outlook, Thunderbird, Samsung) o se Google non apre il
+                          calendario col pulsante qui sopra. È un segreto: chi ha questo link vede i tuoi turni.
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            readOnly
+                            value={feedUrl}
+                            onFocus={event => event.currentTarget.select()}
+                            aria-label="Link del calendario"
+                            className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 px-2 py-2 text-[11px] text-muted-foreground"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void copyLink()}
+                            aria-label="Copia il link del calendario"
+                            className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
+                          >
+                            {copied ? <Check size={16} /> : <Copy size={16} />}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void regenerate()}
+                          className="mt-2 flex min-h-11 items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          <RotateCcw size={14} /> Rigenera il link (invalida quello vecchio)
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
-
-              {showApple && (
-                <section className="rounded-xl border border-border/60 p-3">
-                  <p className="mb-1 text-sm font-semibold">Apple Calendar</p>
-                  <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
-                    Abbonamento: si aggiorna da solo (~1 h) e <strong>tiene la sveglia</strong>.
-                  </p>
-                  <a
-                    href={webcalUrl}
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                  >
-                    <CalendarPlus size={16} /> Aggiungi a Apple Calendar
-                  </a>
-                </section>
-              )}
-
-              {showGoogle && (
-                <section className="rounded-xl border border-border/60 p-3">
-                  <p className="mb-1 text-sm font-semibold">Google Calendar</p>
-                  <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
-                    Un tocco: si apre Google Calendar e ti chiede di aggiungere il calendario. Poi si aggiorna da solo
-                    (ogni 12–24 h). Le <strong>sveglie no</strong>: Google le ignora nei calendari aggiunti così.
-                  </p>
-                  <a
-                    href={googleAddUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                  >
-                    <CalendarPlus size={16} /> Aggiungi a Google Calendar
-                  </a>
-                  <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-                    Se si apre l&apos;app e non succede nulla, apri lo stesso link nel browser. Vuoi anche la{' '}
-                    <strong>sveglia</strong>? L&apos;app Google Calendar su Android <strong>non importa</strong> i file
-                    .ics: scarica il file e aprilo con l&apos;app calendario del telefono (Samsung, Xiaomi…), oppure
-                    importalo dal sito di Google Calendar con «Sito desktop» attivo.
-                  </p>
-                  <a
-                    href={downloadUrl}
-                    download
-                    className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground"
-                  >
-                    Scarica il file .ics (con le sveglie)
-                  </a>
-                </section>
-              )}
-
-              <div className="rounded-xl border border-border/60">
-                <button
-                  type="button"
-                  onClick={() => setLinkOpen(value => !value)}
-                  aria-expanded={linkOpen}
-                  aria-controls="calendar-link-drawer"
-                  className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>Link e revoca</span>
-                  <ChevronDown
-                    size={16}
-                    aria-hidden="true"
-                    className={cn('transition-transform', linkOpen && 'rotate-180')}
-                  />
-                </button>
-                {linkOpen && (
-                  <div id="calendar-link-drawer" className="border-t border-border/60 px-3 pb-3 pt-2">
-                    <p className="mb-1.5 text-[11px] leading-snug text-muted-foreground">
-                      Serve per i calendari terzi (Outlook, Thunderbird, Samsung) o se Google non apre il calendario col
-                      pulsante qui sopra. È un segreto: chi ha questo link vede i tuoi turni.
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        readOnly
-                        value={feedUrl}
-                        onFocus={event => event.currentTarget.select()}
-                        aria-label="Link del calendario"
-                        className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 px-2 py-2 text-[11px] text-muted-foreground"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void copyLink()}
-                        aria-label="Copia il link del calendario"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
-                      >
-                        {copied ? <Check size={16} /> : <Copy size={16} />}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void regenerate()}
-                      className="mt-2 flex min-h-11 items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      <RotateCcw size={14} /> Rigenera il link (invalida quello vecchio)
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>
@@ -377,9 +446,9 @@ export function CalendarSheet({ open, onClose }: Props) {
 }
 
 /**
- * La «rotella» dei minuti: 1–60 in colonna, tre celle visibili, il valore
- * scelto in quella di mezzo. Si scorre col dito (l'anticipo si salva quando ci
- * si ferma) oppure si tocca il numero.
+ * La «rotella» dei minuti: «—» (spenta) e 1–60 in colonna, tre celle visibili,
+ * il valore scelto in quella di mezzo. Si scorre col dito (la scelta si salva
+ * quando ci si ferma) oppure si tocca il numero.
  *
  * Verticale dentro un pannello che scorre in verticale: il gesto lo prende la
  * rotella perché è l'elemento scorrevole più interno, e `overscroll-contain`
@@ -391,6 +460,7 @@ function MinuteWheel({
   disabled,
   onChange,
 }: {
+  /** 0 = spenta. */
   value: number
   label: string
   disabled: boolean
@@ -401,19 +471,20 @@ function MinuteWheel({
 
   // Posiziona la rotella sul valore corrente (solo DOM, nessuno stato).
   // Il tappo iniziale vale una cella, quindi il valore `value` sta al centro
-  // con `scrollTop = (value − 1) × CELL`.
+  // con `scrollTop = value × CELL`.
   useEffect(() => {
     const el = ref.current
-    if (el) el.scrollTop = Math.max(0, (value - 1) * CELL)
+    if (el) el.scrollTop = Math.max(0, value * CELL)
   }, [value, disabled])
 
-  // Il timer non deve sopravvivere al pannello: altrimenti salva dopo la chiusura.
+  // Il timer non deve sopravvivere al pannello: altrimenti cambia il valore
+  // dopo la chiusura.
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   function handleScroll() {
     const el = ref.current
     if (!el || disabled) return
-    const next = Math.min(60, Math.max(1, Math.round(el.scrollTop / CELL) + 1))
+    const next = Math.min(60, Math.max(0, Math.round(el.scrollTop / CELL)))
     if (next === value) return
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => onChange(next), 450)
@@ -435,10 +506,10 @@ function MinuteWheel({
           disabled && 'pointer-events-none opacity-50',
         )}
       >
-        {/* Tappi: senza, il primo e l'ultimo minuto non potrebbero mai stare al
+        {/* Tappi: senza, la prima e l'ultima cella non potrebbero mai stare al
             centro e la rotella sembrerebbe sempre «sfalsata». */}
         <span aria-hidden="true" className="block h-8" />
-        {MINUTES.map(minutes => (
+        {CELLS.map(minutes => (
           <button
             key={minutes}
             type="button"
@@ -448,12 +519,13 @@ function MinuteWheel({
               onChange(minutes)
             }}
             aria-pressed={minutes === value}
+            aria-label={minutes === 0 ? 'Nessuna sveglia' : `${minutes} minuti prima`}
             className={cn(
               'flex h-8 w-full snap-center items-center justify-center text-sm tabular-nums transition-colors',
               minutes === value ? 'font-bold text-foreground' : 'text-muted-foreground/70',
             )}
           >
-            {minutes}′
+            {minutes === 0 ? '—' : `${minutes}′`}
           </button>
         ))}
         <span aria-hidden="true" className="block h-8" />
@@ -464,7 +536,7 @@ function MinuteWheel({
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute inset-x-0 top-1/2 h-8 -translate-y-1/2 rounded-md border',
-          disabled ? 'border-border/60' : 'border-primary/50',
+          disabled ? 'border-border/60' : value > 0 ? 'border-primary/50' : 'border-border',
         )}
       />
     </div>
@@ -476,6 +548,10 @@ function MinuteWheel({
  *
  * Sta FUORI dal componente perché non tocca nessuno stato React: la policy RLS
  * consente l'insert della PROPRIA riga, e il token lo genera il database.
+ *
+ * `shifts: []` esplicito, non il default della colonna: una riga appena creata
+ * deve voler dire «non ancora configurato» — il pannello parte così, con i
+ * turni spenti — e non «tutti e tre scelti».
  */
 async function loadFeed(): Promise<FeedRow | null> {
   const supabase = createClient()
@@ -492,7 +568,7 @@ async function loadFeed(): Promise<FeedRow | null> {
 
   const { data: created } = await supabase
     .from('user_calendar_feeds')
-    .insert({ user_id: userId })
+    .insert({ user_id: userId, shifts: [] })
     .select(COLUMNS)
     .maybeSingle()
   return (created as FeedRow | null) ?? null
