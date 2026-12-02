@@ -156,7 +156,7 @@ function VacanzeContent() {
               onClick={() => changeYear(-1)}
               disabled={displayYear <= minYear}
               aria-label="Anno precedente"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
             >
               <ChevronLeft size={14} />
             </button>
@@ -167,7 +167,7 @@ function VacanzeContent() {
               onClick={() => changeYear(1)}
               disabled={displayYear >= MAX_YEAR}
               aria-label="Anno successivo"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10"
             >
               <ChevronRight size={14} />
             </button>

@@ -36,6 +36,12 @@
 }
 
 :root {
+  /* Distanza della bottom-nav dal bordo inferiore. Su iOS la zona sicura (34pt)
+     è pensata per una barra A TUTTA LARGHEZZA, non per una pillola che
+     galleggia: prenotandola tutta la barra stava ~20px più in alto del dovuto
+     (segnalato il 02/12/2026 dallo screenshot su iPhone). Se ne riserva solo la
+     parte dell'indicatore domestico, mai meno di 0.75rem. Android/desktop: 0.75rem. */
+  --nav-bottom: 0.75rem;
   --background: oklch(0.975 0.010 230);
   --foreground: oklch(0.145 0 0);
   --card: oklch(0.985 0.007 230);
@@ -237,6 +243,12 @@
      selezionata N/M/P = colore del TITOLO delle card delle sezioni (banda titolo). */
   --sala-toolbar-bg: var(--sala-card-body-bg);
   --sala-toolbar-chip-text: #1c1c1c;
+}
+
+@supports (bottom: env(safe-area-inset-bottom)) {
+  :root {
+    --nav-bottom: max(0.75rem, calc(env(safe-area-inset-bottom, 0px) - 1.25rem));
+  }
 }
 
 .dark {

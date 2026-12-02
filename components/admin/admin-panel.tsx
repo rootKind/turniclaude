@@ -335,7 +335,7 @@ function YearStepper({ value, disabled, onChange }: {
       <button
         onClick={() => onChange(value - 1)}
         disabled={disabled || value <= 2020}
-        className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
+        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
       >
         <ChevronLeft size={16} />
       </button>
@@ -343,7 +343,7 @@ function YearStepper({ value, disabled, onChange }: {
       <button
         onClick={() => onChange(value + 1)}
         disabled={disabled || value >= 2099}
-        className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
+        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
       >
         <ChevronRight size={16} />
       </button>
@@ -388,7 +388,7 @@ function DaysInput({ value, disabled, onChange }: {
       <button
         onClick={() => onChange(Math.max(1, value - 1))}
         disabled={disabled || value <= 1}
-        className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
+        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
       >
         <ChevronLeft size={16} />
       </button>
@@ -411,7 +411,7 @@ function DaysInput({ value, disabled, onChange }: {
       <button
         onClick={() => onChange(Math.min(365, value + 1))}
         disabled={disabled || value >= 365}
-        className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
+        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted disabled:opacity-30 transition-colors"
       >
         <ChevronRight size={16} />
       </button>

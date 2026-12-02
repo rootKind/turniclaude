@@ -427,7 +427,7 @@ export function DeskCard({ card, isEditing, highlighted, flash = false, minWidth
           {!isEditing && canEditColors && pickerNames.length > 0 && (
             <button
               onClick={() => setColorPickerOpen(v => !v)}
-              className={`p-0.5 rounded transition-colors shrink-0 ${colorPickerOpen ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`-m-1 flex size-8 items-center justify-center rounded transition-colors shrink-0 ${colorPickerOpen ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
               title="Imposta colori"
             >
               <Palette size={12} />

@@ -29,12 +29,41 @@ storage), `web-push`, `framer-motion`, `sonner`, `@base-ui/react`, `pdf-parse`,
 | Test E2E | `npx playwright test` (dev server attivo, o `E2E_BASE_URL`) |
 | Install | `pnpm install` (pnpm 10 è nel PATH; altrimenti `npx --yes pnpm@10 install`) |
 | Sync lockfile | `npx --yes pnpm@10 install --lockfile-only` |
-| Migrations | `node scripts/apply-release-migrations.mjs [--prod] --from N --to M [--apply]` |
+| Migrations | `node scripts/apply-release-migrations.mjs [--prod] --from N --to M [--apply]` — `N`/`M` a una o tre cifre (`39` = `039`) |
 | Matcher del middleware | `node scripts/verify-proxy-matcher.mjs` |
 | Contratti notifiche | `node scripts/check-notif-templates.mjs` |
+| Emulatore Android | `node scripts/android.mjs avvia` — SDK e AVD locali in `.android-sdk/` (git-ignored) |
 
 `scripts/README.md` dice cosa fa ogni strumento riusabile; `tests/README.md` come generare la
 sessione e lanciare i gruppi di test.
+
+## Emulatore Android (Windows)
+
+SDK e AVD sono **dentro il progetto**, in `.android-sdk/` (git-ignored, ~6 GB):
+`rm -rf .android-sdk` li elimina senza toccare il resto della macchina. Dentro ci sono
+command-line tools, platform-tools, emulator, API 34 e l'immagine
+`system-images;android-34;default;x86_64`. L'AVD si chiama **`pwa-test`**: 720×1280 @320,
+2 GB di RAM, 2 core, GPU host, niente audio — è nato leggero di proposito, per lasciare il PC
+usabile mentre gira. `ANDROID_AVD_HOME` punta a `.android-sdk/home/avd` (senza quella
+variabile l'emulatore risponde «Unknown AVD name» anche se l'AVD esiste).
+
+```bash
+node scripts/android.mjs avvia                   # boot (~40 s) + adb reverse tcp:3000
+node scripts/android.mjs dimensione 360 640 320  # prova un'altra misura/densità, stesso AVD
+node scripts/android.mjs dimensione auto         # torna a 720×1280 @320
+node scripts/android.mjs stato | stop
+```
+
+- La porta 3000 della macchina diventa `localhost:3000` **dentro** l'emulatore (`adb reverse`):
+  si apre Chrome lì e il dev server è lo stesso del desktop.
+- La misura si cambia a runtime (`wm size` / `wm density`): un solo AVD per 320/360/390 px,
+  invece di un'immagine per dispositivo.
+- Solo Windows (`emulator.exe` + WHPX). Lo script non copre macOS/Linux.
+- **iOS:** su Windows non esiste simulatore; per iPhone restano un dispositivo vero o
+  l'ispezione dal browser. Non promettere una prova iOS da qui.
+- Se l'SDK sparisce, si ricrea con `sdkmanager --sdk_root=.android-sdk "platform-tools"
+  "emulator" "platforms;android-34" "system-images;android-34;default;x86_64"`, poi
+  `avdmanager create avd -n pwa-test -k "system-images;android-34;default;x86_64" -d pixel_5`.
 
 ## Struttura
 
@@ -351,7 +380,11 @@ scripts/     strumenti riusabili; i one-off non si committano
   (alcune pagine, incluso `app/(app)/dashboard/page.tsx`), `refs`/`purity` sui workaround
   documentati, e non si «sistemano» senza chiedere; (3) rotte protette toccate →
   `node scripts/verify-proxy-matcher.mjs`; (4) pacchetti, CSS globale o import toccati →
-  `pnpm build`; (5) UI e animazioni non viste in locale: dichiararlo, non dire «funziona».
+  `pnpm build`; (5) UI e animazioni non viste in locale: dichiararlo, non dire «funziona»;
+  (6) prima di un push, o dopo una pulizia che tocca più pagine: `npx playwright test
+  tests/fumo.spec.ts` (sei pagine: rotta, contenuto visibile, nessuno scroll orizzontale,
+  nessun click) — **non** a
+  ogni modifica.
 - **Dev e produzione condividono gli id di `shift_types`, `shift_team_members` e
   `shift_cycle_templates`, NON quelli di Rilievo A–D** (id casuali): il `team_id` si confronta e
   si scrive per NOME di squadra. Per allineare: `scripts/allinea-squadre-prod.mjs` (dry-run di
@@ -366,10 +399,16 @@ scripts/     strumenti riusabili; i one-off non si committano
 ## Pendente
 
 - **Squadra verde, posto vacante:** template pronto (`piano.postiVacanti`, riga 5 ruotata di 65),
-  nessun membro lo occupa. Costa ~42 persone-mancanti al mese sulle card 4/5/6/7/10 nei turni M e P.
-- **`RIC|P` scoperta per scelta:** nella squadra RIC solo EBBREZZA e D'ADDONA fanno il
-  pomeriggio; nessuna rotazione dei tre pattern copre il turno. Non addolcire il minimo
-  `RIC|P = 1`: serve a farlo lampeggiare.
+  nessun membro lo occupa: sono ~20 turni M/P al mese di capacità che nessuno copre. Misurato
+  sui mesi reali (ott–dic 2026, `buildScheduleFromMonthData` + `minValuesForDay`) le scoperte
+  sulle card 4/5/6/7/10 NON cadono mai nei giorni/turni della riga vacante (ott 0, nov 1, dic 13,
+  tutte altrove): il «~42 al mese» che stava qui non è riproducibile, non va usato come motivo.
+- **`RIC|P` scoperta per scelta (NON un bug):** nella squadra RIC solo EBBREZZA e D'ADDONA
+  fanno il pomeriggio; nessuna rotazione dei tre pattern copre il turno. Misura ott–dic 2026:
+  ~10–11 scoperte al mese nella card RIC, tutte attese. Non addolcire il minimo `RIC|P = 1`:
+  serve a farlo lampeggiare.
 - **12 persone del PDF di ottobre senza membro** (TRANI, CASTALDI, GIORDANO, NAPOLITANO,
   STRINGILE, SARRA, COLUCCI M., SPAGNULO, CEPARANO, GAROFALO, PIROZZI, VENERUSO): fuori dal
-  teorico, da decidere quando entrano.
+  teorico, da decidere quando entrano. **Verificato in produzione:** un profilo in `users`
+  esiste per COLUCCI (Francesco), GAROFALO, PIROZZI e SARRA; mancano gli altri 8. Un profilo
+  senza membro non entra nel teorico: serve anche il legame a `shift_team_members`.

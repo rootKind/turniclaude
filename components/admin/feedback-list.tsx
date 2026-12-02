@@ -39,7 +39,7 @@ function FeedbackCard({
     [
       'rgba(239,68,68,0.18)',
       'rgba(239,68,68,0.04)',
-      'transparent',
+      'rgba(0,0,0,0)',
       'rgba(34,197,94,0.04)',
       'rgba(34,197,94,0.18)',
     ]
