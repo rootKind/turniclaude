@@ -11,6 +11,7 @@
 // albero squadre, predittore). La fonte dei turni è la stessa dell'app: riga
 // REALE del PDF del mese, altrimenti TEORICO (albero, poi predizione dalla
 // storia) — quello che si vede in /tuoturno è quello che finisce in agenda.
+import { createHash } from 'node:crypto'
 import { createAdminSupabase } from '@/lib/supabase/admin'
 import { fetchShiftTeamTree } from '@/lib/queries/shift-teams'
 import { buildDuplicateCognomi } from '@/lib/utils'
@@ -57,7 +58,7 @@ export async function GET(
 
   const { data: feed } = await supabase
     .from('user_calendar_feeds')
-    .select('user_id, alarm_minutes, shifts, alarm_shifts, show_course')
+    .select('user_id, shifts, alarm_m, alarm_p, alarm_n')
     .eq('token', token)
     .maybeSingle()
   if (!feed) return notFound()
@@ -96,13 +97,15 @@ export async function GET(
 
   const turni = (value: unknown): ShiftKey[] =>
     ((value ?? []) as string[]).filter((key): key is ShiftKey => (SHIFT_KEYS as string[]).includes(key))
-  const imported = turni(feed.shifts)
+  // Minuti per turno, 1–60 come la rotella del pannello; 0 = quel turno muto.
+  const minuti = (value: unknown): number => Math.min(60, Math.max(0, Math.round(Number(value ?? 0) || 0)))
   const settings = {
-    alarmMinutes: Math.min(1440, Math.max(0, Number(feed.alarm_minutes ?? 0))),
-    shifts: imported,
-    // La sveglia non può suonare su un turno che non è in agenda.
-    alarmShifts: turni(feed.alarm_shifts).filter(key => imported.includes(key)),
-    showCourse: feed.show_course === true,
+    shifts: turni(feed.shifts),
+    alarmMinutes: {
+      M: minuti(feed.alarm_m),
+      P: minuti(feed.alarm_p),
+      N: minuti(feed.alarm_n),
+    },
   }
 
   const days: DayToken[] = []
@@ -152,12 +155,32 @@ export async function GET(
   const body = buildIcs(events, { calendarName })
 
   const download = new URL(request.url).searchParams.get('download') === '1'
+  // ETag sul CONTENUTO (eventi + nome del calendario), non sul corpo: il corpo
+  // porta DTSTAMP = adesso, quindi cambierebbe a ogni richiesta e nessun
+  // client avrebbe mai un «non è cambiato niente». Così quando il PDF e le
+  // impostazioni restano quelli il feed risponde 304 e l'aggiornamento di
+  // Google/Apple non costa niente — la frequenza con cui loro interrogano non
+  // la decidiamo noi, ma una risposta «identico» la sappiamo dare in un colpo.
+  const etag = `W/"${createHash('sha1')
+    .update(JSON.stringify({ calendarName, events }))
+    .digest('hex')
+    .slice(0, 32)}"`
   const headers: Record<string, string> = {
     'Content-Type': 'text/calendar; charset=utf-8',
     'Cache-Control': download ? 'no-store' : 'public, max-age=900',
+    ETag: etag,
+  }
+  const ifNoneMatch = request.headers.get('if-none-match')
+  if (!download && ifNoneMatch && ifNoneMatch.split(',').some(value => value.trim() === etag)) {
+    return new Response(null, { status: 304, headers })
   }
   if (download) {
     headers['Content-Disposition'] = `attachment; filename="turni-${surname || 'sala'}.ics"`
+  } else {
+    // In abbonamento (`cid`, `webcal`) alcuni lettori vogliono un nome: senza
+    // `Content-Disposition` Google usa l'ultimo pezzo del percorso («<token>»),
+    // che in agenda diventa il nome del calendario.
+    headers['Content-Disposition'] = `inline; filename="turni-${surname || 'sala'}.ics"`
   }
 
   return new Response(body, { status: 200, headers })

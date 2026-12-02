@@ -38,6 +38,13 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // TASTIERA CHE COPRE IL PANNELLO (03/12/2026): senza questo, su Android la
+  // tastiera si apre SOPRA il layout — il viewport non si accorcia — e il
+  // pannello ancorato al fondo (dialog-sheet, bottom-0) resta sotto di lei:
+  // nella ricerca di «Confronta i turni» non si vedeva più la lista.
+  // `resizes-content` accorcia il layout viewport, quindi `bottom: 0` e le
+  // altezze in vh finiscono sopra la tastiera.
+  interactiveWidget: 'resizes-content',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: LIGHT_BACKGROUND },
     { media: '(prefers-color-scheme: dark)',  color: DARK_BACKGROUND },
