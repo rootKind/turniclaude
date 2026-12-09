@@ -137,7 +137,10 @@ export function SquadreDialog({ open, onClose }: Props) {
             <TabsTrigger value="teams">Squadre</TabsTrigger>
             <TabsTrigger value="members">Membri</TabsTrigger>
           </TabsList>
-          <div className="flex-1 min-h-0 overflow-y-auto mt-3">
+          {/* `overflow-x-hidden`: con solo `overflow-y-auto` il browser rende
+              scorrevole anche l'asse X e una card più larga del pannello
+              trascinava tutto a destra (pannello Membri, 09/12/2026). */}
+          <div className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto mt-3">
             <TabsContent value="types"><TypesTab tree={tree} run={run} onEditMembers={openMembers} /></TabsContent>
             <TabsContent value="teams"><TeamsTab tree={tree} run={run} /></TabsContent>
             <TabsContent value="members">
@@ -404,7 +407,7 @@ function CyclePicker({ templates, typeId, teamId, cycle, pattern, onApply }: {
     items.length ? (
       <div className="space-y-1">
         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           {items.map(t => {
             const active = t.pattern.join('|') === pattern.join('|')
             return (
@@ -412,14 +415,17 @@ function CyclePicker({ templates, typeId, teamId, cycle, pattern, onApply }: {
                 key={t.id}
                 type="button"
                 onClick={() => onApply(t.pattern)}
-                className={`text-left rounded-lg border px-2 py-1.5 transition-colors ${
+                // `w-full min-w-0`: senza, il nome lungo (es. «Squadra
+                // arancione · riga 1 · PDF 50 2026-10 (CAIAZZO I.)») allargava
+                // la card oltre il pannello invece di troncare.
+                className={`block w-full min-w-0 rounded-lg border px-2 py-1.5 text-left transition-colors ${
                   active ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium truncate flex-1">{t.name}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium">{t.name}</span>
                   {t.pattern.length !== cycle && (
-                    <span className="text-[9px] text-muted-foreground shrink-0">{t.pattern.length} token (ciclo tipo {cycle})</span>
+                    <span className="shrink-0 text-[9px] text-muted-foreground">{t.pattern.length} token (ciclo tipo {cycle})</span>
                   )}
                 </div>
                 <PatternPreview pattern={t.pattern} max={14} />
@@ -431,7 +437,7 @@ function CyclePicker({ templates, typeId, teamId, cycle, pattern, onApply }: {
     ) : null
 
   return (
-    <div className="space-y-2 rounded-lg border bg-muted/20 p-2">
+    <div className="min-w-0 space-y-2 rounded-lg border bg-muted/20 p-2">
       <p className="text-xs font-medium">Cicli pronti</p>
       {forTeam.length === 0 && forType.length === 0 && others.length === 0 && (
         <p className="text-xs text-muted-foreground">Nessun ciclo memorizzato per questa tipologia.</p>
@@ -445,7 +451,7 @@ function CyclePicker({ templates, typeId, teamId, cycle, pattern, onApply }: {
             value={savingName}
             onChange={e => setSavingName(e.target.value)}
             placeholder="Salva questo ciclo come…"
-            className="h-7 text-xs flex-1"
+            className="h-7 min-w-0 flex-1 text-xs"
           />
           <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!savingName.trim() || saving} onClick={save}>
             <Save size={12} /> Salva
@@ -480,7 +486,7 @@ function MembersTab({ tree, templates, users, boundUserIds, run, typeId, onTypeC
           onValueChange={id => { onTypeChange(id ?? ''); setTeamId('') }}
           items={tree.types.map(t => ({ value: t.id, label: t.name }))}
         >
-          <SelectTrigger><SelectValue placeholder="Tipologia" /></SelectTrigger>
+          <SelectTrigger className="w-full min-w-0"><SelectValue placeholder="Tipologia" /></SelectTrigger>
           <SelectContent>
             {tree.types.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
           </SelectContent>
@@ -490,7 +496,7 @@ function MembersTab({ tree, templates, users, boundUserIds, run, typeId, onTypeC
           onValueChange={v => setTeamId(v ?? '')}
           items={(type?.teams ?? []).map(t => ({ value: t.id, label: teamLabel(t) }))}
         >
-          <SelectTrigger><SelectValue placeholder="Squadra" /></SelectTrigger>
+          <SelectTrigger className="w-full min-w-0"><SelectValue placeholder="Squadra" /></SelectTrigger>
           <SelectContent>
             {type?.teams.map(t => <SelectItem key={t.id} value={t.id}>{teamLabel(t)}</SelectItem>)}
           </SelectContent>
