@@ -3,8 +3,8 @@ import { createClient, sessionUser } from '@/lib/supabase/server'
 import { isAdmin } from '@/types/database'
 import { createAdminSupabase } from '@/lib/supabase/admin'
 import { parsePdfSchedule } from '@/lib/pdf-parser'
-import { diffSalaMonths, type SalaDiffChange } from '@/lib/sala-diff'
-import { listMonthDiffs } from '@/lib/queries/sala-diffs'
+import { diffSalaMonths, type SalaDiffPair } from '@/lib/sala-diff'
+import { listDiffs, saveDiff } from '@/lib/queries/sala-diffs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -12,10 +12,12 @@ export const maxDuration = 60
 /**
  * /api/admin/sala-diff — SOLO ADMIN (isAdmin, non i manager).
  *
- *  GET  → { pairs } : le coppie consecutive già calcolate all'upload. Nel
- *                      database c'è solo la lista delle celle cambiate
- *                      (sala_schedule_diffs): il diff non si ricalcola qui.
- *  POST multipart   pdfA, pdfB, month → diff al volo fra due PDF, NON salvato.
+ *  GET  → { pairs } : i confronti salvati (upload automatici e manuali), con
+ *                      le SOLE celle cambiate già calcolate all'upload.
+ *  POST multipart   pdfA, pdfB, fromDate, toDate, save=1|0 → diff fra due PDF
+ *                      dello stesso mese. save=1 (default) lo salva in
+ *                      sala_schedule_diffs come confronto manuale col giorno
+ *                      di riferimento scelto; save=0 lo mostra e basta.
  */
 async function requireAdmin() {
   const supabase = await createClient()
@@ -24,41 +26,27 @@ async function requireAdmin() {
   return user
 }
 
-export interface SalaDiffPair {
-  id: string
-  month: string
-  from: { label: string; uploaded_at: string }
-  to: { label: string; uploaded_at: string }
-  changes: SalaDiffChange[]
+function chiaveData(p: SalaDiffPair): string {
+  return p.to.date ?? p.uploaded_at.slice(0, 10)
 }
 
 export async function GET() {
   const user = await requireAdmin()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   try {
-    const rows = await listMonthDiffs(createAdminSupabase())
-    const perMese = new Map<string, typeof rows>()
-    for (const r of rows) {
-      const l = perMese.get(r.month) ?? []
-      l.push(r)
-      perMese.set(r.month, l)
-    }
-    const pairs: SalaDiffPair[] = []
-    for (const [month, list] of perMese) {
-      for (let i = 1; i < list.length; i++) {
-        const prev = list[i - 1]
-        const cur = list[i]
-        if (!Array.isArray(cur.changes)) continue
-        pairs.push({
-          id: cur.id,
-          month,
-          from: { label: prev.filename ?? prev.month, uploaded_at: prev.uploaded_at },
-          to: { label: cur.filename ?? cur.month, uploaded_at: cur.uploaded_at },
-          changes: cur.changes,
-        })
-      }
-    }
-    pairs.sort((a, b) => b.to.uploaded_at.localeCompare(a.to.uploaded_at))
+    const rows = await listDiffs(createAdminSupabase())
+    const pairs: SalaDiffPair[] = rows
+      .filter(r => Array.isArray(r.changes))
+      .map(r => ({
+        id: r.id,
+        month: r.month,
+        source: r.source,
+        uploaded_at: r.uploaded_at,
+        from: { label: r.previous_filename ?? '', date: r.from_date },
+        to: { label: r.filename ?? '', date: r.to_date },
+        changes: r.changes ?? [],
+      }))
+    pairs.sort((a, b) => chiaveData(b).localeCompare(chiaveData(a)) || b.uploaded_at.localeCompare(a.uploaded_at))
     return NextResponse.json({ pairs })
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 })
@@ -72,22 +60,55 @@ export async function POST(req: NextRequest) {
     const form = await req.formData()
     const pdfA = form.get('pdfA')
     const pdfB = form.get('pdfB')
-    const month = String(form.get('month') ?? '')
+    const fromDate = String(form.get('fromDate') ?? '')
+    const toDate = String(form.get('toDate') ?? '')
+    const salva = String(form.get('save') ?? '1') === '1'
     if (!(pdfA instanceof File) || !(pdfB instanceof File)) {
       return NextResponse.json({ error: 'Servono due file PDF' }, { status: 400 })
     }
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-      return NextResponse.json({ error: 'Mese mancante (YYYY-MM)' }, { status: 400 })
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+      return NextResponse.json({ error: 'Scegli il giorno del PDF di partenza e quello di arrivo' }, { status: 400 })
     }
+    if (fromDate.slice(0, 7) !== toDate.slice(0, 7)) {
+      return NextResponse.json({ error: 'I due PDF devono essere dello stesso mese' }, { status: 400 })
+    }
+    if (fromDate > toDate) {
+      return NextResponse.json({ error: 'Il giorno di arrivo deve venire dopo quello di partenza' }, { status: 400 })
+    }
+    const month = toDate.slice(0, 7)
     const [a, b] = await Promise.all([
       parsePdfSchedule(Buffer.from(await pdfA.arrayBuffer()), month),
       parsePdfSchedule(Buffer.from(await pdfB.arrayBuffer()), month),
     ])
     const diff = diffSalaMonths(a.data ?? a.schedule, b.data ?? b.schedule)
+    let pair: SalaDiffPair | null = null
+    if (salva) {
+      const id = await saveDiff(createAdminSupabase(), {
+        month,
+        source: 'manual',
+        filename: pdfB.name,
+        previousFilename: pdfA.name,
+        fromDate,
+        toDate,
+        changes: diff.changes,
+        userId: user.id,
+      })
+      pair = {
+        id: id ?? '',
+        month,
+        source: 'manual',
+        uploaded_at: new Date().toISOString(),
+        from: { label: pdfA.name, date: fromDate },
+        to: { label: pdfB.name, date: toDate },
+        changes: diff.changes,
+      }
+    }
     return NextResponse.json({
       diff,
-      from: { label: pdfA.name },
-      to: { label: pdfB.name },
+      month,
+      from: { label: pdfA.name, date: fromDate },
+      to: { label: pdfB.name, date: toDate },
+      pair,
     })
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 })

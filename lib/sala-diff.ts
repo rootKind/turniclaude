@@ -37,6 +37,17 @@ export interface SalaDiffResult {
   onlyTo: string[]
 }
 
+/** Un confronto salvato: upload automatico o manuale da /admin/differenze. */
+export interface SalaDiffPair {
+  id: string
+  month: string
+  source: 'upload' | 'manual'
+  from: { label: string; date: string | null }
+  to: { label: string; date: string | null }
+  uploaded_at: string
+  changes: SalaDiffChange[]
+}
+
 /**
  * Ricava { nome → codici per giorno } dalla forma compatta v2. Un PDF v1
  * (espanso, storico) non ha i codici per persona: lo si dice invece di

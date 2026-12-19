@@ -254,13 +254,19 @@ scripts/     strumenti riusabili; i one-off non si committano
   periodi; una catena **esclude chi ha uno scambio DIRETTO** (lo rende inutile) — la regola vale
   per lista, dialog e notifiche. Gli interessi da catena portano `chain_context` jsonb
   (036) e il badge ⛓. Prove: `tests/ferie-chip.spec.ts`.
-- **Differenze tra PDF (admin, 046):** `sala_schedule_diffs` conserva, per ogni
+- **Differenze tra PDF (admin, 046–047):** `sala_schedule_diffs` conserva, per ogni
   caricamento, SOLO la lista delle celle cambiate (`{day,name,from,to}[]`; NULL per il
   primo caricamento del mese) rispetto a `sala_schedule`, che resta l'ultima versione
   sovrascritta come sempre; service role, calcolo in `parse-pdf`. Il mese intero non si
-  copia. `/admin/differenze` (pagina + `GET/POST /api/admin/sala-diff`, solo `isAdmin`)
-  mostra le coppie consecutive salvate o due file caricati al volo (non salvati, non
-  entrano nelle coppie). Motore puro: `diffSalaMonths` / `resultFromChanges` in
+  copia. La 047 aggiunge `source` (`upload`/`manual`) e i giorni `from_date`/`to_date`:
+  per gli upload `to_date` = giorno dell'upload (Europe/Rome), `from_date` = giorno
+  dell'upload precedente del mese (i manuali non entrano nella catena, `lastUploadDiff`);
+  i confronti manuali salvati hanno i giorni scelti dall'admin. `/admin/differenze`
+  (pagina + `GET/POST /api/admin/sala-diff`, solo `isAdmin`) elenca i confronti salvati
+  (upload e manuali) e permette di confrontare due PDF al volo scegliendo i giorni: con
+  `save=1` (default) il confronto manuale si salva ed entra nell'elenco, `save=0` no.
+  Filtri sulla vista: click su una persona e/o su una data (multi-selezione, i due
+  filtri si combinano). Motore puro: `diffSalaMonths` / `resultFromChanges` in
   `lib/sala-diff.ts`.
 - **Changelog DB-backed:** `changelog_entries`/`changelog_reads` (016–017); **solo il pulsante
   «Continua» marca come letto** (dismiss/Escape/chiusura non flaggano). A ogni release: admin

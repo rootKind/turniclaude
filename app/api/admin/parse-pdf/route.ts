@@ -3,13 +3,18 @@ import { createClient, sessionUser } from '@/lib/supabase/server'
 import { isAdmin } from '@/types/database'
 import { parsePdfSchedule } from '@/lib/pdf-parser'
 import { upsertSalaSchedule, saveUploadHistory } from '@/lib/queries/sala-schedule'
-import { lastDiffFilename, saveMonthDiff } from '@/lib/queries/sala-diffs'
+import { lastUploadDiff, saveDiff } from '@/lib/queries/sala-diffs'
 import { createAdminSupabase } from '@/lib/supabase/admin'
 import { diffSalaMonths, type SalaDiffChange } from '@/lib/sala-diff'
 import { computeShiftCleanup, type ShiftCleanupCandidate } from '@/lib/queries/shift-cleanup'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
+
+/** Giorno YYYY-MM-DD fuso di Roma (il server può girare in UTC). */
+function dataRoma(d: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d)
+}
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -47,12 +52,18 @@ export async function POST(req: NextRequest) {
   // PRIMA di sovrascrivere sala_schedule (è lui il termine di paragone) e si
   // salva SOLO la lista delle celle cambiate — non il mese intero. Service role
   // e best-effort come il cleanup: se qualcosa va storto, il caricamento resta valido.
+  // I PDF escono di norma uno al giorno: il giorno di riferimento del PDF «a» è
+  // oggi (Europe/Rome), quello del «da» è il giorno dell'upload precedente.
   const admin = createAdminSupabase()
+  const toDate = dataRoma(new Date())
   let changes: SalaDiffChange[] | null = null
   let previousFilename: string | null = null
+  let fromDate: string | null = null
   try {
     const { data: prev } = await admin.from('sala_schedule').select('schedule').eq('month', month).maybeSingle()
-    previousFilename = await lastDiffFilename(admin, month)
+    const ultimo = await lastUploadDiff(admin, month)
+    previousFilename = ultimo?.filename ?? null
+    fromDate = ultimo ? (ultimo.to_date ?? dataRoma(new Date(ultimo.uploaded_at))) : null
     if (prev?.schedule && result.data) {
       changes = diffSalaMonths(prev.schedule, result.data).changes
     }
@@ -63,7 +74,16 @@ export async function POST(req: NextRequest) {
   await upsertSalaSchedule(supabase, result, user.id)
   await saveUploadHistory(supabase, month, file.name, user.id)
   try {
-    await saveMonthDiff(admin, { month, filename: file.name, previousFilename, changes, userId: user.id })
+    await saveDiff(admin, {
+      month,
+      source: 'upload',
+      filename: file.name,
+      previousFilename,
+      fromDate,
+      toDate,
+      changes,
+      userId: user.id,
+    })
   } catch (err) {
     console.error('Differenze del PDF non salvate', err)
   }
