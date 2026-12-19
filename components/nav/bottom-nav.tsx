@@ -10,6 +10,7 @@ import {
   CalendarPlus,
   CheckCheck,
   ClipboardList,
+  FileDiff,
   GitCompareArrows,
   History,
   LayoutGrid,
@@ -153,6 +154,7 @@ export function BottomNav({ feedbackUnread = 0, isAdmin = false, isManager = fal
           <Action onClick={() => runPageAction('sala-admin-edit')} icon={Pencil} label="Modifica piantina" />
           <Action onClick={() => runPageAction('sala-admin-theodiff')} icon={GitCompareArrows} label="Teorico ≠ reale" />
           <Action onClick={() => runPageAction('sala-admin-minimi')} icon={UserCog} label="Minimi per card" />
+          <Action onClick={() => { router.push('/admin/differenze'); setMenuOpen(false) }} icon={FileDiff} label="Differenze PDF" />
         </>}
         <Action onClick={() => runPageAction('sala-admin-history')} icon={History} label="Cronologia PDF" />
         <Action onClick={() => runPageAction('sala-admin-upload')} icon={Upload} label="Carica PDF" primary />

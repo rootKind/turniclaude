@@ -48,7 +48,7 @@ test.describe('turnisala: minimi per card', () => {
     expect(await openBoard(page, { month: 9, day: 6, shift: 'P' })).toBe(true)
 
     await openSalaAdminFab(page)
-    const apri = page.getByLabel('Minimi di persone per card')
+    const apri = page.getByRole('button', { name: 'Minimi per card' })
     await expect(apri, 'il mini-Fab «Minimi per card» deve essere nel menu admin').toBeVisible()
     await apri.click()
 
@@ -88,7 +88,7 @@ test.describe('turnisala: minimi per card', () => {
     ).toEqual([])
 
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByRole('heading', { name: 'Minimi per card' })).toBeVisible()
     // Il minimo deve valere dal 6/9 (il giorno che stiamo guardando), non da oggi.
     await page.getByLabel('Valido dal').fill('2026-09-01')
@@ -169,7 +169,7 @@ test.describe('turnisala: minimi per card', () => {
 
     // Pannello: data di efficacia + TURNO di partenza.
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByRole('heading', { name: 'Minimi per card' })).toBeVisible()
     await page.getByLabel('Valido dal').fill('2026-09-27')
     await page.getByLabel('Turno P di partenza').click()
@@ -184,13 +184,13 @@ test.describe('turnisala: minimi per card', () => {
     // (2) Il pannello dice cosa è in vigore, giorno+turno: la mattina nessuna
     //     voce (la prima parte dal pomeriggio), dal pomeriggio sì.
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByText(/la prima voce parte dal 2026-09-27, turno P/)).toBeVisible()
     await page.getByRole('button', { name: 'Annulla' }).click()
 
     expect(await openBoard(page, { month: 9, day: 27, shift: 'P' }), 'board non aperta').toBe(true)
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByText(/In vigore da 2026-09-27, turno P/)).toBeVisible()
     await page.getByRole('button', { name: 'Annulla' }).click()
   })
@@ -233,7 +233,7 @@ test.describe('turnisala: minimi per card', () => {
 
     // Il periodo: la casella DCIF di POMERIGGIO, 0 persone, il solo 24/9.
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByRole('heading', { name: 'Minimi per card' })).toBeVisible()
     await page.getByLabel('Periodi DCIF').click()
     await page.getByLabel('Aggiungi periodo DCIF turno P').click()
@@ -273,7 +273,7 @@ test.describe('turnisala: minimi per card', () => {
     expect(await openBoard(page, { month: 9 }), 'board non aperta').toBe(true)
 
     await openSalaAdminFab(page)
-    await page.getByLabel('Minimi di persone per card').click()
+    await page.getByRole('button', { name: 'Minimi per card' }).click()
     await expect(page.getByRole('heading', { name: 'Minimi per card' })).toBeVisible()
 
     const misure = await page.evaluate(() => ({

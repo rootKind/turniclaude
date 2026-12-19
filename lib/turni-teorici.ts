@@ -397,8 +397,11 @@ export function theoRealSectionCompare(
       const ownerNorm = bareOwnerOf.get(key)
       const exact = ownerNorm && norm === key ? ownerNorm : norm
       const list = realByCognome.get(key) ?? []
-      // prima posizione vince per la STESSA persona (dedup tirocinanti/slot)
-      if (list.some(r => r.shift === shift && r.section === section)) return
+      // Prima posizione vince per la STESSA persona (dedup tirocinanti/slot).
+      // Il confronto è sul NOME (normalizzato), non sul solo cognome: due
+      // omonimi nella stessa card (DI NAPOLI A. e DI NAPOLI M.) sono due
+      // persone, e scartarne una la faceva sparire dal confronto.
+      if (list.some(r => r.exact === exact && r.shift === shift && r.section === section)) return
       list.push({ shift, section, full: name, exact, code: realCodes?.get(key) ?? '' })
       realByCognome.set(key, list)
     }
@@ -488,7 +491,11 @@ export function theoRealSectionCompare(
     // già col PALLINO giallo nella sezione teorica → niente riga rossa.
     // Match su nome esatto o COGNOME (surnameKey gestisce le forme con
     // iniziale/nome: «Caiazzo M.» = «Caiazzo Mario» nel giallo).
-    if (yellowPeople?.has(norm) || yellowPeople?.has(cognomeKey)) continue
+    // Il ripiego sul solo COGNOME vale solo se quel cognome è di UNA persona:
+    // con due omonimi attivi la cella gialla di uno non deve zittire l'altro.
+    const yellowByCognome = yellowPeople?.has(cognomeKey) &&
+      (theoCognomeCount.get(cognomeKey) ?? 0) <= 1 && !dupCognomi.has(cognomeKey)
+    if (yellowPeople?.has(norm) || yellowByCognome) continue
     // Omonimi: le posizioni reali della STESSA persona (nome esatto) se il PDF
     // le distingue («DI NAPOLI A.»), altrimenti tutte quelle del cognome — ma i
     // NON proprietari del bare vedono SOLO le posizioni con la loro iniziale.
@@ -526,7 +533,9 @@ export function theoRealSectionCompare(
         const people = [...data.surnames.T, ...data.surnames.S, ...data.surnames.noSlot, ...data.tirocinanti]
         for (const name of people) {
           const key = surnameKey(name)
-          const dedup = `${key}|${shift}|${section}`
+          // Chiave di dedup = NOME normalizzato (non il cognome): due omonimi
+          // nella stessa card sono due «Nuovi» distinti, non uno solo.
+          const dedup = `${normName(name)}|${shift}|${section}`
           if (!key || seenExtras.has(dedup)) continue
           seenExtras.add(dedup)
           // Persona gialla: il pallino giallo sulla sua card la rappresenta
@@ -658,7 +667,9 @@ export function assentiPerTurno(
     // di realCodes è nome/cognome (non il codice): il controllo va sulla
     // PERSONA, per nome esatto o cognome base.
     const kPre = normName(key)
-    if (yellowKeys.has(kPre) || yellowKeys.has(surnameKey(key))) continue
+    // Il ripiego sul cognome solo se il cognome è di UNA persona (omonimi):
+    // il giallo di uno non deve togliere l'assenza all'altro.
+    if (yellowKeys.has(kPre) || (yellowKeys.has(surnameKey(key)) && (cognomeCount.get(surnameKey(key)) ?? 0) <= 1 && !dupCognomi.has(surnameKey(key)))) continue
     const k = normName(key)
     const bare = k === key
     const ownerNorm = bareOwnerOf.get(k)

@@ -607,7 +607,9 @@ export function DeskCard({ card, isEditing, highlighted, flash = false, minWidth
               className="flex items-center justify-center gap-1 px-2 py-0.5 text-[11px] leading-tight"
             >
               <span className={`whitespace-nowrap ${isOwn?.(e.name) ? 'font-bold' : 'font-medium'}`}>{rowLabel(e.name, nameDisplay)}</span>
-              {e.theo && <span className="tabular-nums text-muted-foreground whitespace-nowrap">da {e.theo}</span>}
+              {e.theo
+                ? <span className="tabular-nums text-muted-foreground whitespace-nowrap">da {e.theo}</span>
+                : <span className="text-muted-foreground whitespace-nowrap">senza teorico</span>}
             </div>
           ))}
         </div>

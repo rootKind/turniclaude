@@ -162,7 +162,11 @@ scripts/     strumenti riusabili; i one-off non si committano
   pannello «Fuori posto» (`fuoriPostoPerTurno`) elenca chi non è al suo posto raggruppato per
   turno reale, una persona una volta sola, escluso il bucket `@gruppo`. Attributi per i test:
   `data-theo-riga`, `data-theo-provenienza`, `data-fuori-posto`, `data-persona/teorico/reale`.
-  La modalità non si auto-spegne. Confine: `tests/teorico-reale.spec.ts`.
+  La modalità non si auto-spegne. Chi nel PDF non ha un teorico (fuori albero, ciclo a
+  buchi, COPPOLA) resta visibile: sulla card come «senza teorico» e nel pannello
+  «Fuori posto» come «senza teorico → reale». Il dedup di posizioni ed extra è per NOME
+  normalizzato, non per cognome: due omonimi nella stessa card sono due persone. Confine:
+  `tests/teorico-reale.spec.ts`.
 - **Orari veri:** M 6–14, P 14–22, N 22–6. La notte di data D corre dalle 22 di D−1 alle 6 di
   D: diventa passata ALLE 6 di D. `turnoPassato` (`lib/sala-minimi.ts`, `FINE_TURNO_ORA`),
   `giornoPassato` in desk-board. Orari sbagliati (M ≥ 7, N ≥ 21) sbagliano di un'ora.
@@ -250,6 +254,24 @@ scripts/     strumenti riusabili; i one-off non si committano
   periodi; una catena **esclude chi ha uno scambio DIRETTO** (lo rende inutile) — la regola vale
   per lista, dialog e notifiche. Gli interessi da catena portano `chain_context` jsonb
   (036) e il badge ⛓. Prove: `tests/ferie-chip.spec.ts`.
+- **Differenze tra PDF (admin, 046–047):** `sala_schedule_diffs` conserva, per ogni
+  caricamento, SOLO la lista delle celle cambiate (`{day,name,from,to}[]`; NULL per il
+  primo caricamento del mese) rispetto a `sala_schedule`, che resta l'ultima versione
+  sovrascritta come sempre; service role, calcolo in `parse-pdf`. Il mese intero non si
+  copia. La 047 aggiunge `source` (`upload`/`manual`) e i giorni `from_date`/`to_date`:
+  per gli upload `to_date` = giorno dell'upload (Europe/Rome), `from_date` = giorno
+  dell'upload precedente del mese (i manuali non entrano nella catena, `lastUploadDiff`);
+  i confronti manuali salvati hanno i giorni scelti dall'admin. `/admin/differenze`
+  (pagina + `GET/POST /api/admin/sala-diff`, solo `isAdmin`) elenca i confronti salvati
+  (upload e manuali) e permette di confrontare due PDF al volo scegliendo i giorni: con
+  `save=1` (default) il confronto manuale si salva ed entra nell'elenco, `save=0` no.
+  Filtri sulla vista: chip delle persone e chip dei giorni (multi-selezione, combinabili);
+  il filtro dei giorni NASCONDE le altre date dalla lista. I confronti salvati si possono
+  modificare nelle date (`PATCH`, il mese segue il giorno di arrivo) o eliminare
+  (`DELETE ?id=`); i due giorni possono essere lo stesso (due versioni dello stesso
+  giorno). La pagina si apre dal FAB di /turnisala (voce «Differenze PDF», solo admin),
+  non dal pannello admin. Motore puro: `diffSalaMonths` / `resultFromChanges` in
+  `lib/sala-diff.ts`.
 - **Changelog DB-backed:** `changelog_entries`/`changelog_reads` (016–017); **solo il pulsante
   «Continua» marca come letto** (dismiss/Escape/chiusura non flaggano). A ogni release: admin
   «Forza nuova versione» + entry compilata.
