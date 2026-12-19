@@ -265,8 +265,12 @@ scripts/     strumenti riusabili; i one-off non si committano
   (pagina + `GET/POST /api/admin/sala-diff`, solo `isAdmin`) elenca i confronti salvati
   (upload e manuali) e permette di confrontare due PDF al volo scegliendo i giorni: con
   `save=1` (default) il confronto manuale si salva ed entra nell'elenco, `save=0` no.
-  Filtri sulla vista: click su una persona e/o su una data (multi-selezione, i due
-  filtri si combinano). Motore puro: `diffSalaMonths` / `resultFromChanges` in
+  Filtri sulla vista: chip delle persone e chip dei giorni (multi-selezione, combinabili);
+  il filtro dei giorni NASCONDE le altre date dalla lista. I confronti salvati si possono
+  modificare nelle date (`PATCH`, il mese segue il giorno di arrivo) o eliminare
+  (`DELETE ?id=`); i due giorni possono essere lo stesso (due versioni dello stesso
+  giorno). La pagina si apre dal FAB di /turnisala (voce «Differenze PDF», solo admin),
+  non dal pannello admin. Motore puro: `diffSalaMonths` / `resultFromChanges` in
   `lib/sala-diff.ts`.
 - **Changelog DB-backed:** `changelog_entries`/`changelog_reads` (016–017); **solo il pulsante
   «Continua» marca come letto** (dismiss/Escape/chiusura non flaggano). A ogni release: admin

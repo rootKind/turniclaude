@@ -61,6 +61,29 @@ export async function listDiffs(supabase: SupabaseClient): Promise<SalaDiffRow[]
   return (data ?? []) as SalaDiffRow[]
 }
 
+/** Cambia i giorni di riferimento di un confronto salvato; il mese segue il giorno «a». */
+export async function updateDiffDates(
+  supabase: SupabaseClient,
+  id: string,
+  fromDate: string,
+  toDate: string,
+): Promise<SalaDiffRow | null> {
+  const { data, error } = await supabase
+    .from('sala_schedule_diffs')
+    .update({ from_date: fromDate, to_date: toDate, month: toDate.slice(0, 7) })
+    .eq('id', id)
+    .select('id, month, source, filename, previous_filename, from_date, to_date, uploaded_at, changes')
+    .maybeSingle()
+  if (error) throw error
+  return (data as SalaDiffRow | null) ?? null
+}
+
+/** Elimina un confronto salvato. */
+export async function deleteDiff(supabase: SupabaseClient, id: string): Promise<void> {
+  const { error } = await supabase.from('sala_schedule_diffs').delete().eq('id', id)
+  if (error) throw error
+}
+
 /**
  * Ultimo caricamento da /turnisala del mese (anche senza differenze): è il
  * termine «da» del prossimo upload. I manuali non entrano nella catena.

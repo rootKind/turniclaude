@@ -4,7 +4,7 @@ import { isAdmin } from '@/types/database'
 import { createAdminSupabase } from '@/lib/supabase/admin'
 import { parsePdfSchedule } from '@/lib/pdf-parser'
 import { diffSalaMonths, type SalaDiffPair } from '@/lib/sala-diff'
-import { listDiffs, saveDiff } from '@/lib/queries/sala-diffs'
+import { deleteDiff, listDiffs, saveDiff, updateDiffDates, type SalaDiffRow } from '@/lib/queries/sala-diffs'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -12,18 +12,48 @@ export const maxDuration = 60
 /**
  * /api/admin/sala-diff — SOLO ADMIN (isAdmin, non i manager).
  *
- *  GET  → { pairs } : i confronti salvati (upload automatici e manuali), con
- *                      le SOLE celle cambiate già calcolate all'upload.
- *  POST multipart   pdfA, pdfB, fromDate, toDate, save=1|0 → diff fra due PDF
- *                      dello stesso mese. save=1 (default) lo salva in
- *                      sala_schedule_diffs come confronto manuale col giorno
- *                      di riferimento scelto; save=0 lo mostra e basta.
+ *  GET    → { pairs } : i confronti salvati (upload automatici e manuali), con
+ *                       le SOLE celle cambiate già calcolate all'upload.
+ *  POST   multipart pdfA, pdfB, fromDate, toDate, save=1|0 → diff fra due PDF
+ *                       dello stesso mese. save=1 (default) lo salva come
+ *                       confronto manuale coi giorni scelti; save=0 lo mostra e
+ *                       basta. I due giorni possono essere lo stesso (due
+ *                       versioni pubblicate nello stesso giorno).
+ *  PATCH  JSON { id, fromDate, toDate } → cambia i giorni di un confronto salvato
+ *                       (il mese segue il giorno di arrivo).
+ *  DELETE ?id=…      → elimina un confronto salvato.
  */
 async function requireAdmin() {
   const supabase = await createClient()
   const user = await sessionUser(supabase)
   if (!user || !isAdmin(user.id)) return null
   return user
+}
+
+function erroreGiorni(fromDate: string, toDate: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+    return 'Scegli il giorno del PDF di partenza e quello di arrivo'
+  }
+  if (fromDate.slice(0, 7) !== toDate.slice(0, 7)) {
+    return 'I due PDF devono essere dello stesso mese'
+  }
+  if (fromDate > toDate) {
+    return 'Il giorno di arrivo non può venire prima di quello di partenza'
+  }
+  return null
+}
+
+function pairDaRiga(r: SalaDiffRow): SalaDiffPair | null {
+  if (!Array.isArray(r.changes)) return null
+  return {
+    id: r.id,
+    month: r.month,
+    source: r.source,
+    uploaded_at: r.uploaded_at,
+    from: { label: r.previous_filename ?? '', date: r.from_date },
+    to: { label: r.filename ?? '', date: r.to_date },
+    changes: r.changes,
+  }
 }
 
 function chiaveData(p: SalaDiffPair): string {
@@ -35,17 +65,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   try {
     const rows = await listDiffs(createAdminSupabase())
-    const pairs: SalaDiffPair[] = rows
-      .filter(r => Array.isArray(r.changes))
-      .map(r => ({
-        id: r.id,
-        month: r.month,
-        source: r.source,
-        uploaded_at: r.uploaded_at,
-        from: { label: r.previous_filename ?? '', date: r.from_date },
-        to: { label: r.filename ?? '', date: r.to_date },
-        changes: r.changes ?? [],
-      }))
+    const pairs = rows.map(pairDaRiga).filter((p): p is SalaDiffPair => p !== null)
     pairs.sort((a, b) => chiaveData(b).localeCompare(chiaveData(a)) || b.uploaded_at.localeCompare(a.uploaded_at))
     return NextResponse.json({ pairs })
   } catch (err) {
@@ -66,15 +86,8 @@ export async function POST(req: NextRequest) {
     if (!(pdfA instanceof File) || !(pdfB instanceof File)) {
       return NextResponse.json({ error: 'Servono due file PDF' }, { status: 400 })
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-      return NextResponse.json({ error: 'Scegli il giorno del PDF di partenza e quello di arrivo' }, { status: 400 })
-    }
-    if (fromDate.slice(0, 7) !== toDate.slice(0, 7)) {
-      return NextResponse.json({ error: 'I due PDF devono essere dello stesso mese' }, { status: 400 })
-    }
-    if (fromDate > toDate) {
-      return NextResponse.json({ error: 'Il giorno di arrivo deve venire dopo quello di partenza' }, { status: 400 })
-    }
+    const errore = erroreGiorni(fromDate, toDate)
+    if (errore) return NextResponse.json({ error: errore }, { status: 400 })
     const month = toDate.slice(0, 7)
     const [a, b] = await Promise.all([
       parsePdfSchedule(Buffer.from(await pdfA.arrayBuffer()), month),
@@ -110,6 +123,39 @@ export async function POST(req: NextRequest) {
       to: { label: pdfB.name, date: toDate },
       pair,
     })
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 400 })
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const user = await requireAdmin()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+  try {
+    const body = await req.json().catch(() => ({}))
+    const id = String(body?.id ?? '')
+    const fromDate = String(body?.fromDate ?? '')
+    const toDate = String(body?.toDate ?? '')
+    if (!id) return NextResponse.json({ error: 'Confronto mancante' }, { status: 400 })
+    const errore = erroreGiorni(fromDate, toDate)
+    if (errore) return NextResponse.json({ error: errore }, { status: 400 })
+    const row = await updateDiffDates(createAdminSupabase(), id, fromDate, toDate)
+    const pair = row ? pairDaRiga(row) : null
+    if (!pair) return NextResponse.json({ error: 'Confronto non trovato' }, { status: 404 })
+    return NextResponse.json({ pair })
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 400 })
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await requireAdmin()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+  const id = req.nextUrl.searchParams.get('id') ?? ''
+  if (!id) return NextResponse.json({ error: 'Confronto mancante' }, { status: 400 })
+  try {
+    await deleteDiff(createAdminSupabase(), id)
+    return NextResponse.json({ ok: true })
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 })
   }
