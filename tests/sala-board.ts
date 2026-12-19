@@ -430,23 +430,21 @@ export async function boldTexts(page: Page): Promise<Array<{ card: string; text:
 }
 
 /**
- * Apre il menu dei mini-Fab di /turnisala (admin e manager). NON è un click: la
- * bottom-nav lo apre con una PRESSIONE LUNGA di 500 ms sul Fab «Azioni sala»
- * (onPointerDown avvia il timer, onPointerUp lo annulla), quindi un click
- * normale porta da un'altra parte — esattamente la ragione per cui serve un
- * helper invece di `page.click`.
+ * Apre il menu del Fab di /turnisala (admin e manager). Il Fab della bottom-nav
+ * si apre con un CLICK (`onClick` → `setMenuOpen`), la sua etichetta è «Azioni
+ * turni sala» e le voci del menu sono bottoni col solo testo («Teorico ≠ reale»,
+ * «Minimi per card», …). Le vecchie etichette «Azioni sala» e «Minimi di
+ * persone per card» non esistono più: l'helper le cercava e il menu restava
+ * chiuso, facendo scadere i test.
  */
 export async function openSalaAdminFab(page: Page): Promise<void> {
-  const apri = page.getByLabel('Minimi di persone per card')
+  const apri = page.getByRole('button', { name: 'Minimi per card' })
   for (let tentativo = 0; tentativo < 3; tentativo++) {
     if (await apri.count()) return
-    const fab = page.getByLabel('Azioni sala')
+    const fab = page.getByLabel(/^(Azioni turni sala|Azioni sala)$/)
     if (!(await fab.count())) return
-    // NIENTE pointerup: quando il menu è aperto la label del Fab diventa «Chiudi
-    // menu», quindi il locator non trova più niente e l'attesa si mangerebbe il
-    // timeout del test. Il timer della pressione lunga è già scattato.
-    await fab.dispatchEvent('pointerdown').catch(() => {})
-    await page.waitForTimeout(900)        // timer della bottom-nav: 500 ms
+    await fab.click()
+    await page.waitForTimeout(250)
   }
 }
 

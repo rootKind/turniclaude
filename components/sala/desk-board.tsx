@@ -767,11 +767,15 @@ export function DeskBoard({
      (`theoDiffEnabled`): è la stessa analisi, in un colpo solo.
      Una persona UNA volta: preferisce la riga (teorico → reale) e, quando c'è
      solo la provenienza (teorico senza sezione: D, RC, RI, un corso…), quella.
-     Chi il teorico non prevede da nessuna parte non è «fuori posto», è in più:
-     lo dicono già i «Nuovi» sulla card. */
+     Chi il teorico non prevede da nessuna parte (nessun membro, ciclo vuoto,
+     e i PDF con sezioni che l'albero non ha) resta nel pannello come «senza
+     teorico → <reale>»: prima veniva SALTATO, e chi guardava l'elenco non
+     trovava tutte le persone del turno. Le sezioni senza card restano fuori:
+     non c'è una card dove mostrarle. */
   const fuoriPostoPerTurno = useMemo(() => {
     const vuoto: Array<{ turno: string; entries: FuoriPostoEntry[] }> = []
     if (!theoDiffEnabled) return vuoto
+    const conCard = new Set(cards.map(c => c.sectionKey ?? c.title))
     /** Turno (M/P/N) di un codice del confronto, '' se non è un turno: le
      *  siglie di assenza/riposo/disponibilità (A, AG7, F.E., RC, RI, D, Na…) e
      *  le parole che il confronto scrive al posto di un codice («presente»,
@@ -787,13 +791,14 @@ export function DeskBoard({
       // Il bucket di gruppo raccoglie le «altre presenze»: hanno già le loro
       // pill in fondo alla board, con la provenienza scritta dentro.
       if (chiave === GRUPPO_EXTRA_KEY) continue
+      if (!conCard.has(chiave.split('|')[0])) continue
       for (const r of cmp.rows) {
         const k = normName(r.name)
         if (!perPersona.has(k)) perPersona.set(k, { nome: r.name, teo: r.theo, real: r.real })
       }
       for (const e of cmp.extras) {
         const k = normName(e.name)
-        if (!e.theo || perPersona.has(k)) continue
+        if (perPersona.has(k)) continue
         perPersona.set(k, { nome: e.name, teo: e.theo, real: e.real })
       }
     }
@@ -811,7 +816,7 @@ export function DeskBoard({
     return ordine
       .filter(t => perTurno.has(t))
       .map(t => ({ turno: t, entries: perTurno.get(t)!.sort((a, b) => a.nome.localeCompare(b.nome)) }))
-  }, [theoDiffEnabled, theoCompareBySection])
+  }, [theoDiffEnabled, theoCompareBySection, cards])
 
   // CELLE GIALLE del PDF (richiesta 24/09/2026 v2): niente blocco a fondo
   // card — ogni giallo viene SPARSO dentro l'elenco persone della card:
@@ -1541,7 +1546,9 @@ export function DeskBoard({
                     className={`text-xs px-2 py-0.5 rounded-full ${isMe ? 'desk-own-badge desk-own-badge-strong' : tinta}`}
                   >
                     {displayForPdfName(p.nome)}
-                    <span className="tabular-nums font-semibold opacity-80"> {p.teo}→{p.real}</span>
+                    <span className="tabular-nums font-semibold opacity-80">
+                      {p.teo ? ` ${p.teo}→${p.real}` : ` senza teorico → ${p.real}`}
+                    </span>
                   </span>
                 )
               })}

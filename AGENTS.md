@@ -162,7 +162,11 @@ scripts/     strumenti riusabili; i one-off non si committano
   pannello «Fuori posto» (`fuoriPostoPerTurno`) elenca chi non è al suo posto raggruppato per
   turno reale, una persona una volta sola, escluso il bucket `@gruppo`. Attributi per i test:
   `data-theo-riga`, `data-theo-provenienza`, `data-fuori-posto`, `data-persona/teorico/reale`.
-  La modalità non si auto-spegne. Confine: `tests/teorico-reale.spec.ts`.
+  La modalità non si auto-spegne. Chi nel PDF non ha un teorico (fuori albero, ciclo a
+  buchi, COPPOLA) resta visibile: sulla card come «senza teorico» e nel pannello
+  «Fuori posto» come «senza teorico → reale». Il dedup di posizioni ed extra è per NOME
+  normalizzato, non per cognome: due omonimi nella stessa card sono due persone. Confine:
+  `tests/teorico-reale.spec.ts`.
 - **Orari veri:** M 6–14, P 14–22, N 22–6. La notte di data D corre dalle 22 di D−1 alle 6 di
   D: diventa passata ALLE 6 di D. `turnoPassato` (`lib/sala-minimi.ts`, `FINE_TURNO_ORA`),
   `giornoPassato` in desk-board. Orari sbagliati (M ≥ 7, N ≥ 21) sbagliano di un'ora.
@@ -250,6 +254,11 @@ scripts/     strumenti riusabili; i one-off non si committano
   periodi; una catena **esclude chi ha uno scambio DIRETTO** (lo rende inutile) — la regola vale
   per lista, dialog e notifiche. Gli interessi da catena portano `chain_context` jsonb
   (036) e il badge ⛓. Prove: `tests/ferie-chip.spec.ts`.
+- **Differenze tra PDF (admin, 045):** `sala_schedule_snapshots` conserva una copia di
+  ogni PDF caricato (service role, `parse-pdf`); `/admin/differenze` (pagina + `GET/POST
+  /api/admin/sala-diff`, solo `isAdmin`) mostra le sole celle cambiate fra due
+  caricamenti consecutivi dello stesso mese o fra due file caricati al volo (non
+  salvati). Motore puro: `diffSalaMonths` in `lib/sala-diff.ts`.
 - **Changelog DB-backed:** `changelog_entries`/`changelog_reads` (016–017); **solo il pulsante
   «Continua» marca come letto** (dismiss/Escape/chiusura non flaggano). A ogni release: admin
   «Forza nuova versione» + entry compilata.

@@ -43,7 +43,8 @@ test.describe('turnisala: teorico ≠ reale, anche sulla card dove la persona è
   async function apriConConfronto(page: import('@playwright/test').Page) {
     expect(await openBoard(page, { month: MESE, day: GIORNO, shift: TURNO })).toBe(true)
     await openSalaAdminFab(page)
-    const voce = page.getByLabel('Mostra i turni teorici diversi dal reale')
+    // Il menu admin del FAB è fatto di bottoni col solo testo della voce.
+    const voce = page.getByRole('button', { name: 'Teorico ≠ reale' })
     await expect(voce, 'la voce «Teorico ≠ reale» deve essere nel menu admin').toBeVisible()
     await voce.click()
   }
@@ -140,7 +141,7 @@ test.describe('turnisala: teorico ≠ reale, anche sulla card dove la persona è
     ).toBe(0)
 
     await openSalaAdminFab(page)
-    await page.getByLabel('Mostra i turni teorici diversi dal reale').click()
+    await page.getByRole('button', { name: 'Teorico ≠ reale' }).click()
 
     const letto = await page.evaluate(() => ({
       gruppi: [...document.querySelectorAll('[data-fuori-posto]')].map(el => ({

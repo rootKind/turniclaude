@@ -3,6 +3,8 @@ import { createClient, sessionUser } from '@/lib/supabase/server'
 import { isAdmin } from '@/types/database'
 import { parsePdfSchedule } from '@/lib/pdf-parser'
 import { upsertSalaSchedule, saveUploadHistory } from '@/lib/queries/sala-schedule'
+import { saveScheduleSnapshot } from '@/lib/queries/sala-snapshots'
+import { createAdminSupabase } from '@/lib/supabase/admin'
 import { computeShiftCleanup, type ShiftCleanupCandidate } from '@/lib/queries/shift-cleanup'
 
 export const runtime = 'nodejs'
@@ -41,6 +43,14 @@ export async function POST(req: NextRequest) {
   const result = await parsePdfSchedule(buffer, month)
   await upsertSalaSchedule(supabase, result, user.id)
   await saveUploadHistory(supabase, month, file.name, user.id)
+  // Copia del PDF per il confronto fra due caricamenti (/admin/differenze).
+  // Service role (la tabella è chiusa al client) e best-effort come il cleanup:
+  // se lo snapshot non parte, il caricamento del mese resta comunque riuscito.
+  try {
+    await saveScheduleSnapshot(createAdminSupabase(), month, file.name, result.data ?? result.schedule, user.id)
+  } catch (err) {
+    console.error('Snapshot del PDF non salvato', err)
+  }
 
   // Count DISTINCT people, not days: result.schedule is keyed by day (1..31).
   const persons = new Set<string>()

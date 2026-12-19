@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BarChart2, Bell, Users, MessageSquare, ChevronRight, ClipboardList, EyeOff, ChevronLeft, FlaskConical, Megaphone, LayoutGrid, ArrowLeftRight, Eraser, X, Palette } from 'lucide-react'
+import { BarChart2, Bell, Users, MessageSquare, ChevronRight, ClipboardList, EyeOff, ChevronLeft, FlaskConical, Megaphone, LayoutGrid, ArrowLeftRight, Eraser, X, Palette, FileDiff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { NotificationBadge } from '@/components/ui/notification-badge'
@@ -160,6 +160,12 @@ export function AdminPanel() {
           label="Pulizia cambi"
           description="Elimina le richieste di cambio già esaudite dai turni caricati"
           onClick={() => setCleanupOpen(true)}
+        />
+        <PanelButton
+          icon={<FileDiff size={15} />}
+          label="Differenze PDF"
+          description="Confronta due PDF dello stesso mese: solo i turni cambiati e le persone coinvolte"
+          onClick={() => router.push('/admin/differenze')}
         />
         <PanelButton
           icon={<BarChart2 size={15} />}
