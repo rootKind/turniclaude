@@ -3,14 +3,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, FileDiff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { SalaDiffChange, SalaDiffResult } from '@/lib/sala-diff'
-import type { SalaSnapshotMeta } from '@/lib/queries/sala-snapshots'
+import { resultFromChanges, type SalaDiffChange, type SalaDiffResult } from '@/lib/sala-diff'
 
 /**
  * «DIFFERENZE TRA PDF» (solo admin). Variante di /turnisala che mostra SOLO le
  * celle cambiarie fra due PDF dello stesso mese — e le persone che le hanno
- * subite. Due modi: due caricamenti già fatti (le coppie consecutive di ogni
- * mese, dalla più recente) oppure due file caricati adesso, senza salvarli.
+ * subite. Due modi: le coppie già calcolate all'upload (in sala_schedule_diffs
+ * c'è solo la lista delle celle cambiate, non il mese intero) oppure due file
+ * caricati adesso, senza salvarli.
  */
 
 interface DiffResponse {
@@ -20,10 +20,11 @@ interface DiffResponse {
 }
 
 interface Coppia {
-  key: string
+  id: string
   month: string
-  from: SalaSnapshotMeta
-  to: SalaSnapshotMeta
+  from: { label: string; uploaded_at: string }
+  to: { label: string; uploaded_at: string }
+  changes: SalaDiffChange[]
 }
 
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
@@ -41,9 +42,9 @@ function formatQuando(iso?: string): string {
 
 export function PdfDiffPage() {
   const router = useRouter()
-  const [snapshots, setSnapshots] = useState<SalaSnapshotMeta[] | null>(null)
+  const [coppie, setCoppie] = useState<Coppia[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
-  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [result, setResult] = useState<DiffResponse | null>(null)
   const [resultMonth, setResultMonth] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -60,57 +61,30 @@ export function PdfDiffPage() {
       .then(async r => {
         const body = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(body?.error ?? 'Errore nel caricamento')
-        return body as { snapshots: SalaSnapshotMeta[] }
+        return body as { pairs: Coppia[] }
       })
-      .then(body => { if (alive) setSnapshots(body.snapshots) })
+      .then(body => {
+        if (!alive) return
+        setCoppie(body.pairs)
+        const prima = body.pairs[0]
+        if (prima) {
+          setSelectedId(prima.id)
+          mostraCoppia(prima)
+        }
+      })
       .catch(err => { if (alive) setListError((err as Error).message) })
     return () => { alive = false }
   }, [])
 
-  // Coppie CONSECUTIVE per mese (per data di caricamento), dalla più recente.
-  const coppie = useMemo<Coppia[]>(() => {
-    const perMese = new Map<string, SalaSnapshotMeta[]>()
-    for (const s of snapshots ?? []) {
-      const l = perMese.get(s.month) ?? []
-      l.push(s)
-      perMese.set(s.month, l)
-    }
-    const out: Coppia[] = []
-    for (const [month, list] of [...perMese.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
-      const ordinate = [...list].sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at))
-      for (let i = 1; i < ordinate.length; i++) {
-        out.push({ key: `${ordinate[i - 1].id}|${ordinate[i].id}`, month, from: ordinate[i - 1], to: ordinate[i] })
-      }
-    }
-    return out
-  }, [snapshots])
-
-  useEffect(() => {
-    if (selectedKey || coppie.length === 0) return
-    setSelectedKey(coppie[0].key)
-    void confrontaCoppia(coppie[0])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coppie])
-
-  async function confrontaCoppia(coppia: Coppia) {
-    setLoading(true)
+  function mostraCoppia(c: Coppia) {
+    setSelectedId(c.id)
+    setResult({
+      diff: resultFromChanges(c.changes),
+      from: { label: c.from.label, uploaded_at: c.from.uploaded_at },
+      to: { label: c.to.label, uploaded_at: c.to.uploaded_at },
+    })
+    setResultMonth(c.month)
     setError(null)
-    try {
-      const r = await fetch('/api/admin/sala-diff', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fromId: coppia.from.id, toId: coppia.to.id }),
-      })
-      const body = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(body?.error ?? 'Confronto non riuscito')
-      setResult(body as DiffResponse)
-      setResultMonth(coppia.month)
-    } catch (err) {
-      setError((err as Error).message)
-      setResult(null)
-    } finally {
-      setLoading(false)
-    }
   }
 
   async function rilevaMese(file: File) {
@@ -155,7 +129,7 @@ export function PdfDiffPage() {
       if (!r.ok) throw new Error(body?.error ?? 'Confronto non riuscito')
       setResult(body as DiffResponse)
       setResultMonth(uploadMonth)
-      setSelectedKey(null)
+      setSelectedId(null)
     } catch (err) {
       setUploadError((err as Error).message)
     } finally {
@@ -187,27 +161,27 @@ export function PdfDiffPage() {
         <FileDiff size={18} className="text-muted-foreground" />
       </div>
 
-      {/* Coppie consecutive già caricate */}
+      {/* Coppie consecutive salvate all'upload */}
       <section className="rounded-xl border bg-card px-3 py-3 space-y-2">
         <p className="text-sm font-semibold">Caricamenti consecutivi</p>
         {listError && <p className="text-xs text-destructive">{listError}</p>}
-        {!snapshots && !listError && <p className="text-xs text-muted-foreground">Caricamento…</p>}
-        {snapshots && coppie.length === 0 && (
+        {!coppie && !listError && <p className="text-xs text-muted-foreground">Caricamento…</p>}
+        {coppie && coppie.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            Servono due caricamenti dello stesso mese. Finora ce ne sono {snapshots.length}.
+            Nessuna coppia ancora. Serve un caricamento del mese dopo un altro caricamento dello stesso mese.
           </p>
         )}
-        {coppie.length > 0 && (
+        {coppie && coppie.length > 0 && (
           <div className="flex flex-col gap-1.5">
             {coppie.map(c => (
               <button
-                key={c.key}
+                key={c.id}
                 type="button"
-                onClick={() => { setSelectedKey(c.key); void confrontaCoppia(c) }}
-                aria-pressed={selectedKey === c.key}
+                onClick={() => mostraCoppia(c)}
+                aria-pressed={selectedId === c.id}
                 className={cn(
                   'flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors',
-                  selectedKey === c.key
+                  selectedId === c.id
                     ? 'border-primary bg-primary/10 text-foreground'
                     : 'border-border text-muted-foreground hover:text-foreground',
                 )}
@@ -226,7 +200,7 @@ export function PdfDiffPage() {
       <section className="rounded-xl border bg-card px-3 py-3 space-y-2">
         <p className="text-sm font-semibold">Confronta due PDF adesso</p>
         <p className="text-[11px] leading-snug text-muted-foreground">
-          I file non vengono salvati: si leggono e si confrontano.
+          I file non vengono salvati e il confronto non entra fra i caricamenti consecutivi.
         </p>
         <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border px-3 text-xs">
           <span className="text-muted-foreground">PDF di partenza</span>

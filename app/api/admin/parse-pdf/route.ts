@@ -3,8 +3,9 @@ import { createClient, sessionUser } from '@/lib/supabase/server'
 import { isAdmin } from '@/types/database'
 import { parsePdfSchedule } from '@/lib/pdf-parser'
 import { upsertSalaSchedule, saveUploadHistory } from '@/lib/queries/sala-schedule'
-import { saveScheduleSnapshot } from '@/lib/queries/sala-snapshots'
+import { lastDiffFilename, saveMonthDiff } from '@/lib/queries/sala-diffs'
 import { createAdminSupabase } from '@/lib/supabase/admin'
+import { diffSalaMonths, type SalaDiffChange } from '@/lib/sala-diff'
 import { computeShiftCleanup, type ShiftCleanupCandidate } from '@/lib/queries/shift-cleanup'
 
 export const runtime = 'nodejs'
@@ -41,15 +42,30 @@ export async function POST(req: NextRequest) {
   const buffer = Buffer.from(arrayBuffer)
 
   const result = await parsePdfSchedule(buffer, month)
+
+  // DIFFERENZE col caricamento precedente dello stesso mese: si calcolano
+  // PRIMA di sovrascrivere sala_schedule (è lui il termine di paragone) e si
+  // salva SOLO la lista delle celle cambiate — non il mese intero. Service role
+  // e best-effort come il cleanup: se qualcosa va storto, il caricamento resta valido.
+  const admin = createAdminSupabase()
+  let changes: SalaDiffChange[] | null = null
+  let previousFilename: string | null = null
+  try {
+    const { data: prev } = await admin.from('sala_schedule').select('schedule').eq('month', month).maybeSingle()
+    previousFilename = await lastDiffFilename(admin, month)
+    if (prev?.schedule && result.data) {
+      changes = diffSalaMonths(prev.schedule, result.data).changes
+    }
+  } catch (err) {
+    console.error('Differenze col caricamento precedente non calcolate', err)
+  }
+
   await upsertSalaSchedule(supabase, result, user.id)
   await saveUploadHistory(supabase, month, file.name, user.id)
-  // Copia del PDF per il confronto fra due caricamenti (/admin/differenze).
-  // Service role (la tabella è chiusa al client) e best-effort come il cleanup:
-  // se lo snapshot non parte, il caricamento del mese resta comunque riuscito.
   try {
-    await saveScheduleSnapshot(createAdminSupabase(), month, file.name, result.data ?? result.schedule, user.id)
+    await saveMonthDiff(admin, { month, filename: file.name, previousFilename, changes, userId: user.id })
   } catch (err) {
-    console.error('Snapshot del PDF non salvato', err)
+    console.error('Differenze del PDF non salvate', err)
   }
 
   // Count DISTINCT people, not days: result.schedule is keyed by day (1..31).
