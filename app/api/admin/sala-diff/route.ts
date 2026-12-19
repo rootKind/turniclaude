@@ -14,13 +14,15 @@ export const maxDuration = 60
  *
  *  GET    → { pairs } : i confronti salvati (upload automatici e manuali), con
  *                       le SOLE celle cambiate già calcolate all'upload.
- *  POST   multipart pdfA, pdfB, fromDate, toDate, save=1|0 → diff fra due PDF
- *                       dello stesso mese. save=1 (default) lo salva come
- *                       confronto manuale coi giorni scelti; save=0 lo mostra e
- *                       basta. I due giorni possono essere lo stesso (due
- *                       versioni pubblicate nello stesso giorno).
- *  PATCH  JSON { id, fromDate, toDate } → cambia i giorni di un confronto salvato
- *                       (il mese segue il giorno di arrivo).
+ *  POST   multipart pdfA, pdfB, month, fromDate, toDate, save=1|0 → diff fra due
+ *                       PDF dello stesso mese. `month` è il MESE DEL PDF (quello
+ *                       di cui parlano i turni: anche successivo a quello in cui
+ *                       viene pubblicato), `fromDate`/`toDate` sono i GIORNI DI
+ *                       PUBBLICAZIONE, non legati al mese del PDF. save=1 (default)
+ *                       lo salva come confronto manuale; save=0 lo mostra e basta.
+ *                       I due giorni possono essere lo stesso.
+ *  PATCH  JSON { id, fromDate, toDate } → cambia i giorni di pubblicazione di un
+ *                       confronto salvato; il mese del PDF resta com'è.
  *  DELETE ?id=…      → elimina un confronto salvato.
  */
 async function requireAdmin() {
@@ -30,12 +32,10 @@ async function requireAdmin() {
   return user
 }
 
+/** Giorni di pubblicazione: liberi, anche fuori dal mese del PDF (gennaio esce a dicembre). */
 function erroreGiorni(fromDate: string, toDate: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-    return 'Scegli il giorno del PDF di partenza e quello di arrivo'
-  }
-  if (fromDate.slice(0, 7) !== toDate.slice(0, 7)) {
-    return 'I due PDF devono essere dello stesso mese'
+    return 'Scegli il giorno di pubblicazione del PDF di partenza e quello di arrivo'
   }
   if (fromDate > toDate) {
     return 'Il giorno di arrivo non può venire prima di quello di partenza'
@@ -80,15 +80,18 @@ export async function POST(req: NextRequest) {
     const form = await req.formData()
     const pdfA = form.get('pdfA')
     const pdfB = form.get('pdfB')
+    const month = String(form.get('month') ?? '')
     const fromDate = String(form.get('fromDate') ?? '')
     const toDate = String(form.get('toDate') ?? '')
     const salva = String(form.get('save') ?? '1') === '1'
     if (!(pdfA instanceof File) || !(pdfB instanceof File)) {
       return NextResponse.json({ error: 'Servono due file PDF' }, { status: 400 })
     }
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return NextResponse.json({ error: 'Scegli il mese del PDF (quello di cui parlano i turni)' }, { status: 400 })
+    }
     const errore = erroreGiorni(fromDate, toDate)
     if (errore) return NextResponse.json({ error: errore }, { status: 400 })
-    const month = toDate.slice(0, 7)
     const [a, b] = await Promise.all([
       parsePdfSchedule(Buffer.from(await pdfA.arrayBuffer()), month),
       parsePdfSchedule(Buffer.from(await pdfB.arrayBuffer()), month),

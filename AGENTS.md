@@ -258,10 +258,13 @@ scripts/     strumenti riusabili; i one-off non si committano
   caricamento, SOLO la lista delle celle cambiate (`{day,name,from,to}[]`; NULL per il
   primo caricamento del mese) rispetto a `sala_schedule`, che resta l'ultima versione
   sovrascritta come sempre; service role, calcolo in `parse-pdf`. Il mese intero non si
-  copia. La 047 aggiunge `source` (`upload`/`manual`) e i giorni `from_date`/`to_date`:
+  copia.   La 047 aggiunge `source` (`upload`/`manual`) e i giorni `from_date`/`to_date`:
   per gli upload `to_date` = giorno dell'upload (Europe/Rome), `from_date` = giorno
   dell'upload precedente del mese (i manuali non entrano nella catena, `lastUploadDiff`);
-  i confronti manuali salvati hanno i giorni scelti dall'admin. `/admin/differenze`
+  i confronti manuali salvati hanno i giorni scelti dall'admin. **`month` è il mese del
+  PDF** (quello di cui parlano i turni, anche successivo) e `from_date`/`to_date` sono i
+  giorni di PUBBLICAZIONE: indipendenti (un PDF di gennaio esce a dicembre; il form
+  manuale ha il campo «Mese del PDF» separato dalle date; `PATCH` cambia solo le date). `/admin/differenze`
   (pagina + `GET/POST /api/admin/sala-diff`, solo `isAdmin`) elenca i confronti salvati
   (upload e manuali) e permette di confrontare due PDF al volo scegliendo i giorni: con
   `save=1` (default) il confronto manuale si salva ed entra nell'elenco, `save=0` no.

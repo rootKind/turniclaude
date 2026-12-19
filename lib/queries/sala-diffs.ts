@@ -61,7 +61,10 @@ export async function listDiffs(supabase: SupabaseClient): Promise<SalaDiffRow[]
   return (data ?? []) as SalaDiffRow[]
 }
 
-/** Cambia i giorni di riferimento di un confronto salvato; il mese segue il giorno «a». */
+/**
+ * Cambia i giorni di PUBBLICAZIONE di un confronto salvato. Il mese del PDF
+ * (`month`) non si tocca: un PDF di gennaio si pubblica a dicembre.
+ */
 export async function updateDiffDates(
   supabase: SupabaseClient,
   id: string,
@@ -70,7 +73,7 @@ export async function updateDiffDates(
 ): Promise<SalaDiffRow | null> {
   const { data, error } = await supabase
     .from('sala_schedule_diffs')
-    .update({ from_date: fromDate, to_date: toDate, month: toDate.slice(0, 7) })
+    .update({ from_date: fromDate, to_date: toDate })
     .eq('id', id)
     .select('id, month, source, filename, previous_filename, from_date, to_date, uploaded_at, changes')
     .maybeSingle()

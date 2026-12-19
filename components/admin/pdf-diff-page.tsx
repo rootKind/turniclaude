@@ -44,10 +44,15 @@ function formatQuando(iso?: string): string {
   return d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-/** Giorno breve „19/12” da YYYY-MM-DD; se manca, ricade sull'istante di upload. */
-function formatGiorno(date: string | null, fallbackIso?: string): string {
-  if (date) return `${date.slice(8, 10)}/${date.slice(5, 7)}`
-  return formatQuando(fallbackIso)
+/**
+ * Giorno di pubblicazione breve „19/12” da YYYY-MM-DD; se cade in un mese diverso
+ * da quello del PDF (un PDF di gennaio esce a dicembre) aggiunge l'anno: „19/12/26”.
+ * Se manca la data, ricade sull'istante di upload.
+ */
+function formatGiorno(date: string | null, fallbackIso?: string, mesePdf?: string): string {
+  if (!date) return formatQuando(fallbackIso)
+  const breve = `${date.slice(8, 10)}/${date.slice(5, 7)}`
+  return mesePdf && date.slice(0, 7) !== mesePdf ? `${breve}/${date.slice(2, 4)}` : breve
 }
 
 function oggiLocale(): string {
@@ -74,9 +79,12 @@ function ordinaCoppie(list: SalaDiffPair[]): SalaDiffPair[] {
   return [...list].sort((a, b) => chiave(b).localeCompare(chiave(a)) || b.uploaded_at.localeCompare(a.uploaded_at))
 }
 
+/**
+ * Giorni di PUBBLICAZIONE: non devono stare nel mese del PDF (gennaio esce a
+ * dicembre) né nello stesso mese fra loro (a cavallo di mese).
+ */
 function erroreGiorni(fromDate: string, toDate: string): string | null {
-  if (!fromDate || !toDate) return 'Scegli il giorno del PDF di partenza e quello di arrivo'
-  if (fromDate.slice(0, 7) !== toDate.slice(0, 7)) return 'I due PDF devono essere dello stesso mese'
+  if (!fromDate || !toDate) return 'Scegli il giorno di pubblicazione del PDF di partenza e quello di arrivo'
   if (fromDate > toDate) return 'Il giorno di arrivo non può venire prima di quello di partenza'
   return null
 }
@@ -105,6 +113,7 @@ export function PdfDiffPage() {
 
   const [fileA, setFileA] = useState<File | null>(null)
   const [fileB, setFileB] = useState<File | null>(null)
+  const [uploadMonth, setUploadMonth] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [salva, setSalva] = useState(true)
@@ -222,9 +231,12 @@ export function PdfDiffPage() {
     if (quale === 'A') setFileA(file)
     else setFileB(file)
     if (!file) return
+    // Il mese del PDF (quello di cui parlano i turni) lo dice il PDF stesso.
     const mese = await rilevaMese(file)
-    // PDF di oggi: precompila i due giorni (oggi e ieri), l'admin li corregge.
-    if (quale === 'B' && mese && mese === oggiLocale().slice(0, 7)) {
+    if (mese) setUploadMonth(prev => prev || mese)
+    // I giorni sono quelli di PUBBLICAZIONE: di norma oggi e ieri, li corregge
+    // l'admin (una versione di gennaio può uscire a dicembre).
+    if (quale === 'B') {
       setToDate(prev => {
         if (prev) return prev
         const oggi = oggiLocale()
@@ -236,6 +248,10 @@ export function PdfDiffPage() {
 
   async function confrontaFile() {
     if (!fileA || !fileB) return
+    if (!/^\d{4}-\d{2}$/.test(uploadMonth)) {
+      setUploadError('Scegli il mese del PDF (quello di cui parlano i turni)')
+      return
+    }
     const errore = erroreGiorni(fromDate, toDate)
     if (errore) {
       setUploadError(errore)
@@ -246,6 +262,7 @@ export function PdfDiffPage() {
     setError(null)
     try {
       const fd = new FormData()
+      fd.append('month', uploadMonth)
       fd.append('fromDate', fromDate)
       fd.append('toDate', toDate)
       fd.append('save', salva ? '1' : '0')
@@ -354,8 +371,8 @@ export function PdfDiffPage() {
         {coppie && coppie.length > 0 && (
           <div className="flex flex-col gap-1.5">
             {coppie.map(c => {
-              const da = formatGiorno(c.from.date, c.uploaded_at)
-              const a = formatGiorno(c.to.date, c.uploaded_at)
+              const da = formatGiorno(c.from.date, c.uploaded_at, c.month)
+              const a = formatGiorno(c.to.date, c.uploaded_at, c.month)
               const stessoGiorno = !!c.from.date && c.from.date === c.to.date
               const etichetta = `${formatLabel(c.month)} ${da} → ${a}${stessoGiorno ? ' (stesso giorno)' : ''}`
               return (
@@ -407,20 +424,20 @@ export function PdfDiffPage() {
                     <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
                       <div className="flex items-end gap-2">
                         <label className="flex-1 text-[11px] text-muted-foreground">
-                          Giorno di partenza
+                          Pubblicato il (partenza)
                           <input
                             type="date"
-                            aria-label="Nuovo giorno di partenza"
+                            aria-label="Nuovo giorno di pubblicazione di partenza"
                             value={editFrom}
                             onChange={e => setEditFrom(e.target.value)}
                             className="mt-0.5 w-full rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
                           />
                         </label>
                         <label className="flex-1 text-[11px] text-muted-foreground">
-                          Giorno di arrivo
+                          Pubblicato il (arrivo)
                           <input
                             type="date"
-                            aria-label="Nuovo giorno di arrivo"
+                            aria-label="Nuovo giorno di pubblicazione di arrivo"
                             value={editTo}
                             onChange={e => setEditTo(e.target.value)}
                             className="mt-0.5 w-full rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
@@ -481,9 +498,9 @@ export function PdfDiffPage() {
       <section className="rounded-xl border bg-card px-3 py-3 space-y-2">
         <p className="text-sm font-semibold">Confronta due PDF</p>
         <p className="text-[11px] leading-snug text-muted-foreground">
-          Scegli i due file e il giorno a cui fa riferimento ciascun PDF. Lo stesso giorno va bene: due versioni
-          dello stesso PDF pubblicate a ore diverse. Con «Salva nello storico» il confronto resta nell&apos;elenco
-          qui sopra, coi suoi giorni.
+          Scegli i due file, il mese del PDF (quello di cui parlano i turni: un PDF di gennaio può uscire a
+          dicembre) e il giorno di pubblicazione di ciascuno. Lo stesso giorno va bene: due versioni pubblicate a
+          ore diverse. Con «Salva nello storico» il confronto resta nell&apos;elenco qui sopra.
         </p>
         <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border px-3 text-xs">
           <span className="text-muted-foreground">PDF di partenza</span>
@@ -496,10 +513,20 @@ export function PdfDiffPage() {
           />
         </label>
         <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border px-3 text-xs">
-          <span className="text-muted-foreground">Giorno di partenza</span>
+          <span className="text-muted-foreground">Mese del PDF</span>
+          <input
+            type="month"
+            aria-label="Mese del PDF"
+            value={uploadMonth}
+            onChange={e => setUploadMonth(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          />
+        </label>
+        <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border px-3 text-xs">
+          <span className="text-muted-foreground">Pubblicato il (partenza)</span>
           <input
             type="date"
-            aria-label="Giorno del PDF di partenza"
+            aria-label="Giorno di pubblicazione del PDF di partenza"
             value={fromDate}
             onChange={e => setFromDate(e.target.value)}
             className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
@@ -516,10 +543,10 @@ export function PdfDiffPage() {
           />
         </label>
         <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border px-3 text-xs">
-          <span className="text-muted-foreground">Giorno di arrivo</span>
+          <span className="text-muted-foreground">Pubblicato il (arrivo)</span>
           <input
             type="date"
-            aria-label="Giorno del PDF di arrivo"
+            aria-label="Giorno di pubblicazione del PDF di arrivo"
             value={toDate}
             onChange={e => setToDate(e.target.value)}
             className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
@@ -560,7 +587,7 @@ export function PdfDiffPage() {
         <section className="rounded-xl border bg-card px-3 py-3 space-y-3" aria-live="polite">
           <div className="min-w-0">
             <p className="text-sm font-semibold tabular-nums">
-              {formatGiorno(vista.from.date, vista.from.uploaded_at)} → {formatGiorno(vista.to.date, vista.to.uploaded_at)}
+              {formatGiorno(vista.from.date, vista.from.uploaded_at, vista.month)} → {formatGiorno(vista.to.date, vista.to.uploaded_at, vista.month)}
               {vista.from.date && vista.from.date === vista.to.date && (
                 <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">(stesso giorno)</span>
               )}
